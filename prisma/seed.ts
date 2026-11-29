@@ -4,63 +4,63 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
-  const gmEmail = (process.env.GAME_MASTER_EMAIL || "president@emsi-edu.ma").toLowerCase();
-  const gmPass = process.env.GAME_MASTER_PASSWORD || "ChangeMeBeforeSaturday!";
-  const passwordHash = await bcrypt.hash(gmPass, 10);
+  const adminUser = (process.env.ADMIN_USERNAME || "emsi_president").trim();
+  const adminPass = process.env.ADMIN_PASSWORD || "ChangeMeInEnv!";
+  const allowedDomain = process.env.ALLOWED_EMAIL_DOMAIN || "emsi-edu.ma";
+  const adminEmail = adminUser.includes("@")
+    ? adminUser.toLowerCase()
+    : `${adminUser.toLowerCase()}@${allowedDomain}`;
 
-  // 1. Seed Game Master
+  const passwordHash = await bcrypt.hash(adminPass, 10);
+
+  // 1. Seed Game Master / Admin User from ENV credentials
   await prisma.user.upsert({
-    where: { email: gmEmail },
-    update: { role: Role.GAME_MASTER, isVerified: true },
+    where: { email: adminEmail },
+    update: {
+      role: Role.GAME_MASTER,
+      isVerified: true,
+      passwordHash,
+    },
     create: {
-      email: gmEmail,
-      name: "Club President (Game Master)",
+      email: adminEmail,
+      name: "Game Master (Admin)",
       passwordHash,
       isVerified: true,
       role: Role.GAME_MASTER,
     },
   });
 
-  // 2. Seed sample Staff Member
-  const staffHash = await bcrypt.hash("StaffPass2026!", 10);
-  await prisma.user.upsert({
-    where: { email: "staff1@emsi-edu.ma" },
-    update: { role: Role.STAFF, isVerified: true },
-    create: {
-      email: "staff1@emsi-edu.ma",
-      name: "Innovation Staff #1",
-      passwordHash: staffHash,
-      isVerified: true,
-      role: Role.STAFF,
-    },
-  });
-
-  // 3. Seed singleton GameConfig
+  // 2. Seed dynamic GameConfig with clean placeholders (100% editable in /admin)
   await prisma.gameConfig.upsert({
     where: { id: "singleton" },
     update: {},
     create: {
       id: "singleton",
-      targetPointsForTreasure: 40,
+      organizationName: "EMSI Innovation Club (Placeholder)",
+      eventTitle: "Initiation Day Treasure Hunt (Placeholder)",
+      eventSubtitle: "Complete stations, side quests, and team challenges to unlock the treasure.",
+      targetPointsForTreasure: 45,
       requireAllMainTasks: true,
       defaultDuelWager: 3,
       duelChallengerWinMultiplier: 1.0,
       duelChallengerLossPenalty: 1.0,
       duelDefenderWinMultiplier: 2.0,
+      duelRulesDescription:
+        "Placeholder Challenge Rules: The initiating team must win the duel to earn the wagered progression points. If the initiating team fails, they lose progression points and the defending team wins double progression.",
       finalTreasureClue:
-        "ACCESS GRANTED! Head to the Main Amphitheater Podium and present your phone to claim the EMSI Innovation Club Treasure!",
+        "Placeholder Final Treasure Clue: Congratulations! Present this screen to the Game Master at [Placeholder Location] to claim the Final Treasure!",
     },
   });
 
-  // 4. Seed initial Main Tasks & Side Quests (if none exist)
+  // 3. Seed placeholder Main Tasks & Side Quests if none exist yet
   const existingQuests = await prisma.quest.count();
   if (existingQuests === 0) {
     await prisma.quest.createMany({
       data: [
         {
-          title: "Task A: Logic & Circuit Stand",
-          description: "Solve the hardware logic puzzle at Stand A and get your QR code scanned by the Stand Staff.",
-          standLocation: "Stand A — Main Courtyard",
+          title: "Placeholder Main Task 1",
+          description: "Placeholder description for Main Task 1. Edit or replace this inside the Admin Panel.",
+          standLocation: "Placeholder Stand Location 1",
           type: QuestType.MAIN_TASK,
           basePoints: 15,
           maxAssignees: 2,
@@ -68,9 +68,9 @@ async function main() {
           sortOrder: 1,
         },
         {
-          title: "Task B: Structural Bridge Challenge",
-          description: "Complete the engineering stability test at Stand B and show your QR code to the Staff.",
-          standLocation: "Stand B — Lab Hallway",
+          title: "Placeholder Main Task 2",
+          description: "Placeholder description for Main Task 2. Edit or replace this inside the Admin Panel.",
+          standLocation: "Placeholder Stand Location 2",
           type: QuestType.MAIN_TASK,
           basePoints: 15,
           maxAssignees: 2,
@@ -78,9 +78,9 @@ async function main() {
           sortOrder: 2,
         },
         {
-          title: "Task C: Innovation Pitch Sprint",
-          description: "Deliver a 60-second solution pitch at Stand C to earn your station validation scan.",
-          standLocation: "Stand C — Club Room",
+          title: "Placeholder Main Task 3",
+          description: "Placeholder description for Main Task 3. Edit or replace this inside the Admin Panel.",
+          standLocation: "Placeholder Stand Location 3",
           type: QuestType.MAIN_TASK,
           basePoints: 15,
           maxAssignees: 2,
@@ -88,20 +88,30 @@ async function main() {
           sortOrder: 3,
         },
         {
-          title: "Side Quest 1: Speed Riddle Run",
-          description: "Send 1 or 2 members to the Side Quest booth to crack the encrypted riddle for bonus progression!",
-          standLocation: "Side Booth — Library Entrance",
+          title: "Placeholder Side Quest 1",
+          description: "Placeholder description for Side Quest 1 (1-2 team members). Edit or replace in the Admin Panel.",
+          standLocation: "Placeholder Side Quest Booth A",
           type: QuestType.SIDE_QUEST,
           basePoints: 10,
           maxAssignees: 2,
           isRequired: false,
           sortOrder: 4,
         },
+        {
+          title: "Placeholder Side Quest 2",
+          description: "Placeholder description for Side Quest 2 (1-2 team members). Edit or replace in the Admin Panel.",
+          standLocation: "Placeholder Side Quest Booth B",
+          type: QuestType.SIDE_QUEST,
+          basePoints: 10,
+          maxAssignees: 2,
+          isRequired: false,
+          sortOrder: 5,
+        },
       ],
     });
   }
 
-  console.log("Seed completed successfully! Game Master:", gmEmail);
+  console.log("Database seeded with .env Admin credentials and placeholder tasks.");
 }
 
 main()

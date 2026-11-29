@@ -35,19 +35,19 @@ enum DuelStatus {
 
 model User {
   id              String   @id @default(cuid())
-  email           String   @unique // Strictly validated to @emsi-edu.ma
+  email           String   @unique
   name            String
   passwordHash    String
   isVerified      Boolean  @default(false)
-  verifyCode      String?  // 6-digit OTP sent via self-hosted SMTP
+  verifyCode      String?
   verifyExpiresAt DateTime?
   role            Role     @default(PARTICIPANT)
   qrSecret        String   @default(uuid())
 
   teamId          String?
   team            Team?    @relation("TeamMembers", fields: [teamId], references: [id], onDelete: SetNull)
-  votedForId      String?  // In-app Team Leader election vote target (can vote for self)
-  assignedQuestId String?  // Current parallel Main Task or Side Quest this member is tackling
+  votedForId      String?
+  assignedQuestId String?
 
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -59,7 +59,7 @@ model Team {
   status          TeamStatus @default(ASSEMBLING)
   leaderId        String?    @unique
   points          Int        @default(0)
-  qrSecret        String     @default(uuid()) // Used to sign the Team Leader's Master Team QR
+  qrSecret        String     @default(uuid())
 
   members         User[]            @relation("TeamMembers")
   completions     QuestCompletion[]
@@ -77,7 +77,7 @@ model Quest {
   standLocation   String?
   type            QuestType         @default(MAIN_TASK)
   basePoints      Int               @default(10)
-  maxAssignees    Int               @default(4) // 1-2 for SIDE_QUEST
+  maxAssignees    Int               @default(2)
   isRequired      Boolean           @default(true)
   isActive        Boolean           @default(true)
   sortOrder       Int               @default(0)
@@ -90,8 +90,8 @@ model QuestCompletion {
   id              String   @id @default(cuid())
   teamId          String
   questId         String
-  completedById   String   // The team member whose QR was scanned at the stand
-  validatedById   String   // The Staff member who scanned it
+  completedById   String
+  validatedById   String
   pointsAwarded   Int
   createdAt       DateTime @default(now())
 
@@ -105,10 +105,11 @@ model TeamDuel {
   id                    String     @id @default(cuid())
   challengerTeamId      String
   defenderTeamId        String
+  challengeTitle        String     @default("Placeholder Team Challenge")
   wagerPoints           Int        @default(3)
   challengerWinReward   Int        @default(3)
   challengerLossPenalty Int        @default(3)
-  defenderWinReward     Int        @default(6) // e.g., Double progression reward for defender
+  defenderWinReward     Int        @default(6)
   status                DuelStatus @default(PENDING)
   validatedByStaffId    String?
   notes                 String?
@@ -121,11 +122,15 @@ model TeamDuel {
 
 model GameConfig {
   id                          String  @id @default("singleton")
-  targetPointsForTreasure     Int     @default(100)
+  organizationName            String  @default("Placeholder Organization Name")
+  eventTitle                  String  @default("Placeholder Initiation Day Treasure Hunt")
+  eventSubtitle               String  @default("Placeholder Event Subtitle — Configure in Admin Panel")
+  targetPointsForTreasure     Int     @default(40)
   requireAllMainTasks         Boolean @default(true)
   defaultDuelWager            Int     @default(3)
   duelChallengerWinMultiplier Float   @default(1.0)
   duelChallengerLossPenalty   Float   @default(1.0)
   duelDefenderWinMultiplier   Float   @default(2.0)
-  finalTreasureClue           String  @default("Congratulations! Present this screen to the Game Master at the Innovation Hub to claim the Final Treasure!")
+  duelRulesDescription        String  @default("Placeholder Challenge Rules: The initiating team must win the challenge to earn the reward. If they lose, they lose progression and the challenged team wins double progression.")
+  finalTreasureClue           String  @default("Placeholder Final Treasure Location & Clue — Update this in the Admin Panel!")
 }
