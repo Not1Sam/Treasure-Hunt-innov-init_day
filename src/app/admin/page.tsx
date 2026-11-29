@@ -7,16 +7,32 @@ import {
   Trophy,
   Plus,
   CheckCircle2,
-  Shield,
   QrCode,
   RefreshCw,
   Settings,
+  Lock,
+  Trash2,
+  Swords,
+  Compass,
+  LogOut,
 } from "lucide-react";
+
+type AdminTab = "TEAMS" | "QUESTS" | "DUELS_CONFIG" | "USERS";
 
 export default function GameMasterPCDashboard() {
   const [data, setData] = useState<any>(null);
   const [me, setMe] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<AdminTab>("TEAMS");
+
+  // Built-in .env Admin Login Gate state
+  const [adminUsername, setAdminUsername] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+
+  // Create Team form
+  const [newTeamName, setNewTeamName] = useState("");
 
   // New Quest form
   const [title, setTitle] = useState("");
@@ -26,31 +42,59 @@ export default function GameMasterPCDashboard() {
   const [basePoints, setBasePoints] = useState(15);
   const [maxAssignees, setMaxAssignees] = useState(2);
 
-  // Game Config form
-  const [targetPoints, setTargetPoints] = useState(40);
+  // Dynamic Event & Challenge Config form (100% Placeholder-driven)
+  const [organizationName, setOrganizationName] = useState("");
+  const [eventTitle, setEventTitle] = useState("");
+  const [eventSubtitle, setEventSubtitle] = useState("");
+  const [targetPoints, setTargetPoints] = useState(45);
   const [requireAllMain, setRequireAllMain] = useState(true);
   const [defaultWager, setDefaultWager] = useState(3);
+  const [challengerWinMult, setChallengerWinMult] = useState(1.0);
+  const [challengerLossMult, setChallengerLossMult] = useState(1.0);
   const [defenderMultiplier, setDefenderMultiplier] = useState(2.0);
+  const [duelRulesDescription, setDuelRulesDescription] = useState("");
   const [treasureClue, setTreasureClue] = useState("");
+
   const [statusMsg, setStatusMsg] = useState("");
 
   const fetchAll = useCallback(async () => {
     try {
-      const [meRes, dashRes] = await Promise.all([
-        fetch("/api/me/state", { cache: "no-store" }),
-        fetch("/api/admin/dashboard", { cache: "no-store" }),
-      ]);
+      const meRes = await fetch("/api/me/state", { cache: "no-store" });
       const meJson = await meRes.json();
       setMe(meJson);
-      if (dashRes.ok) {
-        const dashJson = await dashRes.json();
-        setData(dashJson);
-        if (dashJson.config) {
-          setTargetPoints(dashJson.config.targetPointsForTreasure);
-          setRequireAllMain(dashJson.config.requireAllMainTasks);
-          setDefaultWager(dashJson.config.defaultDuelWager);
-          setDefenderMultiplier(dashJson.config.duelDefenderWinMultiplier);
-          setTreasureClue(dashJson.config.finalTreasureClue);
+
+      if (
+        meJson?.authenticated &&
+        (meJson?.user?.role === "GAME_MASTER" ||
+          meJson?.user?.role === "STAFF")
+      ) {
+        const dashRes = await fetch("/api/admin/dashboard", {
+          cache: "no-store",
+        });
+        if (dashRes.ok) {
+          const dashJson = await dashRes.json();
+          setData(dashJson);
+          if (dashJson.config) {
+            setOrganizationName(dashJson.config.organizationName || "");
+            setEventTitle(dashJson.config.eventTitle || "");
+            setEventSubtitle(dashJson.config.eventSubtitle || "");
+            setTargetPoints(dashJson.config.targetPointsForTreasure ?? 45);
+            setRequireAllMain(Boolean(dashJson.config.requireAllMainTasks));
+            setDefaultWager(dashJson.config.defaultDuelWager ?? 3);
+            setChallengerWinMult(
+              dashJson.config.duelChallengerWinMultiplier ?? 1.0
+            );
+            setChallengerLossMult(
+              dashJson.config.duelChallengerLossPenalty ?? 1.0
+            );
+            setDefenderMultiplier(
+              dashJson.config.duelDefenderWinMultiplier ?? 2.0
+            );
+            setDuelRulesDescription(
+              dashJson.config.duelRulesDescription || ""
+            );
+            setTreasureClue(dashJson.config.finalTreasureClue || "");
+          }
         }
       }
     } finally {
@@ -60,16 +104,70 @@ export default function GameMasterPCDashboard() {
 
   useEffect(() => {
     fetchAll();
-    const timer = setInterval(fetchAll, 4000);
+    const timer = setInterval(fetchAll, 5000);
     return () => clearInterval(timer);
   }, [fetchAll]);
 
-  async function handleCreateQuest(e: React.FormEvent) {
+  async function handleAdminLogin(e: React.FormEvent) {
     e.preventDefault();
+    setAuthError("");
+    setAuthLoading(true);
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: adminUsername,
+          password: adminPassword,
+        }),
+      });
+      const resJson = await res.json();
+      if (!res.ok) {
+        setAuthError(resJson.error || "Invalid credentials.");
+      } else {
+        setAdminPassword("");
+        await fetchAll();
+      }
+    } catch {
+      setAuthError("Network error.");
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  async function adminAction(payload: any, msg?: string) {
+    setStatusMsg("");
     const res = await fetch("/api/admin/dashboard", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      if (msg) setStatusMsg(msg);
+      await fetchAll();
+    }
+  }
+
+  async function handleCreateTeam(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newTeamName.trim()) return;
+    await fetch("/api/staff/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        action: "CREATE_TEAM",
+        teamName: newTeamName,
+      }),
+    });
+    setNewTeamName("");
+    setStatusMsg("Team created!");
+    await fetchAll();
+  }
+
+  async function handleCreateQuest(e: React.FormEvent) {
+    e.preventDefault();
+    await adminAction(
+      {
         action: "CREATE_QUEST",
         title,
         description,
@@ -77,82 +175,121 @@ export default function GameMasterPCDashboard() {
         type,
         basePoints,
         maxAssignees,
-      }),
-    });
-    if (res.ok) {
-      setTitle("");
-      setDescription("");
-      setStandLocation("");
-      setStatusMsg("Quest created!");
-      await fetchAll();
-    }
+      },
+      "Activity added to hunt!"
+    );
+    setTitle("");
+    setDescription("");
+    setStandLocation("");
   }
 
   async function handleSaveConfig(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/dashboard", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    await adminAction(
+      {
         action: "UPDATE_CONFIG",
+        organizationName,
+        eventTitle,
+        eventSubtitle,
         targetPointsForTreasure: targetPoints,
         requireAllMainTasks: requireAllMain,
         defaultDuelWager: defaultWager,
-        duelChallengerWinMultiplier: 1.0,
-        duelChallengerLossPenalty: 1.0,
+        duelChallengerWinMultiplier: challengerWinMult,
+        duelChallengerLossPenalty: challengerLossMult,
         duelDefenderWinMultiplier: defenderMultiplier,
+        duelRulesDescription,
         finalTreasureClue: treasureClue,
-      }),
-    });
-    if (res.ok) {
-      setStatusMsg("Game settings saved!");
-      await fetchAll();
-    }
-  }
-
-  async function handleVerifyUser(userId: string) {
-    await fetch("/api/admin/dashboard", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "VERIFY_USER", userId }),
-    });
-    await fetchAll();
-  }
-
-  async function handleRoleChange(userId: string, role: string) {
-    await fetch("/api/admin/dashboard", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "SET_USER_ROLE", userId, role }),
-    });
-    await fetchAll();
+      },
+      "Event & Challenge configuration saved!"
+    );
   }
 
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background text-foreground font-bold">
-        Loading Game Master PC Command Center...
+        Loading Admin Command Center...
       </div>
     );
   }
 
   const user = me?.user;
-  if (!user || (user.role !== "GAME_MASTER" && user.role !== "STAFF")) {
+
+  // ===========================================================================
+  // DEDICATED .ENV ADMIN CREDENTIALS LOGIN GATE
+  // ===========================================================================
+  if (!user || user.role !== "GAME_MASTER") {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center space-y-4 bg-background text-foreground">
-        <h1 className="text-2xl font-extrabold">
-          PC Command Center — Staff Only
-        </h1>
-        <p className="text-sm text-muted-foreground max-w-md">
-          This desktop dashboard is restricted to the Game Master and Club
-          Staff. Regular participants must use the mobile app.
-        </p>
-        <Link
-          href="/"
-          className="px-5 py-3 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
-        >
-          Go to Mobile App
-        </Link>
+      <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-background text-foreground">
+        <div className="max-w-md w-full p-8 rounded-3xl bg-card border border-border space-y-6">
+          <div className="space-y-2 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-primary text-primary-foreground mx-auto flex items-center justify-center">
+              <Lock className="w-6 h-6" />
+            </div>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+              Protected by .env Credentials •{" "}
+              {process.env.NEXT_PUBLIC_APP_VERSION || "v1"}
+            </span>
+            <h1 className="text-2xl font-black">Admin Command Center</h1>
+            <p className="text-xs text-muted-foreground">
+              Sign in with your <code className="font-mono">ADMIN_USERNAME</code>{" "}
+              and <code className="font-mono">ADMIN_PASSWORD</code> configured in{" "}
+              <code className="font-mono">.env</code>.
+            </p>
+          </div>
+
+          <form onSubmit={handleAdminLogin} className="space-y-4">
+            <div>
+              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Admin Username
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="ADMIN_USERNAME from .env"
+                value={adminUsername}
+                onChange={(e) => setAdminUsername(e.target.value)}
+                className="w-full mt-1.5 px-4 py-3 rounded-xl bg-background border border-border text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Admin Password
+              </label>
+              <input
+                type="password"
+                required
+                placeholder="••••••••••••"
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+                className="w-full mt-1.5 px-4 py-3 rounded-xl bg-background border border-border text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+
+            {authError && (
+              <div className="p-3 rounded-xl border border-foreground bg-background text-xs font-bold text-center">
+                {authError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={authLoading}
+              className="w-full py-3.5 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold uppercase tracking-wider"
+            >
+              {authLoading ? "Verifying .env Credentials..." : "Unlock Admin Panel"}
+            </button>
+          </form>
+
+          <div className="text-center pt-2 border-t border-border">
+            <Link
+              href="/"
+              className="text-xs text-muted-foreground hover:text-foreground font-semibold"
+            >
+              ← Return to Participant Mobile App
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
@@ -160,6 +297,7 @@ export default function GameMasterPCDashboard() {
   const teams = data?.teams || [];
   const users = data?.users || [];
   const quests = data?.quests || [];
+  const duels = data?.duels || [];
 
   return (
     <div className="min-h-screen bg-background text-foreground p-6 md:p-10 space-y-8 max-w-7xl mx-auto">
@@ -167,42 +305,57 @@ export default function GameMasterPCDashboard() {
       <header className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-border">
         <div>
           <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-            <span>EMSI Innovation Club • Initiation Day PC View</span>
+            <span>{organizationName || "Placeholder Organization"}</span>
             <span className="px-2 py-0.5 rounded-md bg-card border border-border font-mono text-[11px]">
               {process.env.NEXT_PUBLIC_APP_VERSION || "v1"}
             </span>
           </span>
           <h1 className="text-3xl font-black tracking-tight mt-1">
-            Game Master Command Center
+            Game Master Admin Command Center
           </h1>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={fetchAll}
-            className="px-4 py-2.5 rounded-xl border border-border text-xs font-bold flex items-center gap-2"
+            className="px-3.5 py-2.5 rounded-xl border border-border text-xs font-bold flex items-center gap-1.5"
           >
             <RefreshCw className="w-4 h-4" /> Refresh
           </button>
           <Link
             href="/staff"
-            className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-2"
+            className="px-3.5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5"
           >
-            <QrCode className="w-4 h-4" /> Open QR Scanner
+            <QrCode className="w-4 h-4" /> Staff QR Scanner
           </Link>
+          <button
+            onClick={async () => {
+              await fetch("/api/auth/logout", { method: "POST" });
+              await fetchAll();
+            }}
+            className="px-3.5 py-2.5 rounded-xl border border-border text-xs font-bold flex items-center gap-1.5"
+          >
+            <LogOut className="w-4 h-4" /> Lock Admin
+          </button>
         </div>
       </header>
 
       {statusMsg && (
-        <div className="p-4 rounded-2xl bg-card border border-primary text-xs font-bold">
-          {statusMsg}
+        <div className="p-4 rounded-2xl bg-card border-2 border-primary text-xs font-bold flex items-center justify-between">
+          <span>{statusMsg}</span>
+          <button
+            onClick={() => setStatusMsg("")}
+            className="underline text-muted-foreground"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <div className="p-5 rounded-2xl bg-card border border-border">
           <span className="text-xs text-muted-foreground font-bold uppercase">
-            Total Registered
+            Total Users
           </span>
           <div className="text-3xl font-black mt-1">{users.length}</div>
         </div>
@@ -214,9 +367,15 @@ export default function GameMasterPCDashboard() {
         </div>
         <div className="p-5 rounded-2xl bg-card border border-border">
           <span className="text-xs text-muted-foreground font-bold uppercase">
-            Tasks & Side Quests
+            Main & Side Quests
           </span>
           <div className="text-3xl font-black mt-1">{quests.length}</div>
+        </div>
+        <div className="p-5 rounded-2xl bg-card border border-border">
+          <span className="text-xs text-muted-foreground font-bold uppercase">
+            PvP Duels
+          </span>
+          <div className="text-3xl font-black mt-1">{duels.length}</div>
         </div>
         <div className="p-5 rounded-2xl bg-card border border-border">
           <span className="text-xs text-muted-foreground font-bold uppercase">
@@ -228,74 +387,236 @@ export default function GameMasterPCDashboard() {
         </div>
       </div>
 
-      {/* Live Teams Leaderboard & Progression Matrix */}
-      <section className="space-y-4">
-        <h2 className="text-xl font-extrabold flex items-center gap-2">
-          <Trophy className="w-5 h-5" /> Live Team Progression & Leaderboard
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {teams.map((t: any) => {
-            const leader = t.members.find((m: any) => m.id === t.leaderId);
-            return (
+      {/* Navigation Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-border pb-4">
+        <button
+          onClick={() => setActiveTab("TEAMS")}
+          className={`px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 ${
+            activeTab === "TEAMS"
+              ? "bg-primary text-primary-foreground"
+              : "bg-card border border-border text-muted-foreground"
+          }`}
+        >
+          <Trophy className="w-4 h-4" /> Teams & Live Progression ({teams.length})
+        </button>
+        <button
+          onClick={() => setActiveTab("QUESTS")}
+          className={`px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 ${
+            activeTab === "QUESTS"
+              ? "bg-primary text-primary-foreground"
+              : "bg-card border border-border text-muted-foreground"
+          }`}
+        >
+          <Compass className="w-4 h-4" /> Main Tasks & Side Quests ({quests.length})
+        </button>
+        <button
+          onClick={() => setActiveTab("DUELS_CONFIG")}
+          className={`px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 ${
+            activeTab === "DUELS_CONFIG"
+              ? "bg-primary text-primary-foreground"
+              : "bg-card border border-border text-muted-foreground"
+          }`}
+        >
+          <Swords className="w-4 h-4" /> PvP Challenges & Event Settings
+        </button>
+        <button
+          onClick={() => setActiveTab("USERS")}
+          className={`px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 ${
+            activeTab === "USERS"
+              ? "bg-primary text-primary-foreground"
+              : "bg-card border border-border text-muted-foreground"
+          }`}
+        >
+          <Users className="w-4 h-4" /> Users & Staff Roles ({users.length})
+        </button>
+      </div>
+
+      {/* =====================================================================
+          TAB 1: TEAMS & LIVE PROGRESSION MONITOR
+         ===================================================================== */}
+      {activeTab === "TEAMS" && (
+        <section className="space-y-6">
+          <form
+            onSubmit={handleCreateTeam}
+            className="p-4 rounded-2xl bg-card border border-border flex flex-wrap items-center gap-3"
+          >
+            <input
+              type="text"
+              required
+              placeholder="Create a new Team Name manually..."
+              value={newTeamName}
+              onChange={(e) => setNewTeamName(e.target.value)}
+              className="flex-1 min-w-[220px] px-4 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
+            />
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold flex items-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" /> Create Team
+            </button>
+          </form>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {teams.map((t: any) => (
               <div
                 key={t.id}
-                className="p-5 rounded-2xl bg-card border border-border space-y-3"
+                className="p-5 rounded-2xl bg-card border border-border space-y-4 flex flex-col justify-between"
               >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <span className="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded bg-muted">
-                      {t.status}
-                    </span>
-                    <h3 className="text-lg font-black mt-1">{t.name}</h3>
-                    <p className="text-xs text-muted-foreground">
-                      Leader: <strong>{leader?.name || "Voting..."}</strong>
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-2xl font-black">{t.points}</span>
-                    <span className="text-[10px] font-bold text-muted-foreground block">
-                      POINTS
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-1 text-xs">
-                  <div className="font-bold text-muted-foreground">
-                    Members ({t.members.length}):
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {t.members.map((m: any) => (
-                      <span
-                        key={m.id}
-                        className="px-2 py-0.5 rounded-md bg-background border border-border text-[11px] font-semibold"
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <select
+                        value={t.status}
+                        onChange={(e) =>
+                          adminAction(
+                            {
+                              action: "UPDATE_TEAM",
+                              teamId: t.id,
+                              status: e.target.value,
+                            },
+                            `Updated ${t.name} status`
+                          )
+                        }
+                        className="text-[10px] font-extrabold uppercase tracking-widest px-2 py-1 rounded bg-background border border-border"
                       >
-                        {m.name}
+                        <option value="ASSEMBLING">ASSEMBLING</option>
+                        <option value="VOTING">VOTING</option>
+                        <option value="ACTIVE">ACTIVE</option>
+                        <option value="READY_FINAL">READY_FINAL</option>
+                        <option value="COMPLETED">COMPLETED</option>
+                      </select>
+                      <h3 className="text-lg font-black mt-1.5">{t.name}</h3>
+                    </div>
+
+                    <div className="text-right">
+                      <span className="text-2xl font-black">{t.points}</span>
+                      <span className="text-[10px] font-bold text-muted-foreground block">
+                        POINTS
                       </span>
-                    ))}
+                      <div className="flex items-center gap-1 mt-1">
+                        <button
+                          onClick={() =>
+                            adminAction({
+                              action: "UPDATE_TEAM",
+                              teamId: t.id,
+                              points: Math.max(0, t.points - 5),
+                            })
+                          }
+                          className="px-2 py-0.5 rounded bg-background border border-border text-[10px] font-bold"
+                        >
+                          -5
+                        </button>
+                        <button
+                          onClick={() =>
+                            adminAction({
+                              action: "UPDATE_TEAM",
+                              teamId: t.id,
+                              points: t.points + 5,
+                            })
+                          }
+                          className="px-2 py-0.5 rounded bg-primary text-primary-foreground text-[10px] font-bold"
+                        >
+                          +5
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Leader Selector */}
+                  <div className="text-xs">
+                    <label className="text-[11px] font-bold text-muted-foreground block">
+                      Elected Team Leader:
+                    </label>
+                    <select
+                      value={t.leaderId || ""}
+                      onChange={(e) =>
+                        adminAction(
+                          {
+                            action: "UPDATE_TEAM",
+                            teamId: t.id,
+                            leaderId: e.target.value || null,
+                          },
+                          "Updated Team Leader"
+                        )
+                      }
+                      className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-background border border-border text-xs font-bold"
+                    >
+                      <option value="">-- No Leader Yet --</option>
+                      {t.members.map((m: any) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Members */}
+                  <div className="space-y-1 text-xs">
+                    <div className="font-bold text-muted-foreground">
+                      Members ({t.members.length}):
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {t.members.map((m: any) => (
+                        <span
+                          key={m.id}
+                          className="px-2 py-1 rounded-md bg-background border border-border text-[11px] font-semibold flex items-center gap-1.5"
+                        >
+                          {m.name}
+                          <button
+                            onClick={() =>
+                              adminAction({
+                                action: "ASSIGN_USER_TEAM",
+                                userId: m.id,
+                                teamId: null,
+                              })
+                            }
+                            title="Remove from team"
+                            className="text-muted-foreground hover:text-foreground font-black"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-border text-xs text-muted-foreground">
+                    Completed ({t.completions.length}):{" "}
+                    {t.completions.map((c: any) => c.quest.title).join(", ") ||
+                      "None yet"}
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-border text-xs text-muted-foreground">
-                  Completed Stands ({t.completions.length}):{" "}
-                  {t.completions.map((c: any) => c.quest.title).join(", ") ||
-                    "None yet"}
+                <div className="pt-3 border-t border-border flex justify-end">
+                  <button
+                    onClick={() =>
+                      adminAction(
+                        { action: "DELETE_TEAM", teamId: t.id },
+                        `Deleted team ${t.name}`
+                      )
+                    }
+                    className="text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Delete Team
+                  </button>
                 </div>
               </div>
-            );
-          })}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
+      )}
 
-      {/* Two-Column Admin Controls: Add Quests + Configure PvP Wagering Rules */}
-      {user.role === "GAME_MASTER" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Add Main Task / Side Quest */}
+      {/* =====================================================================
+          TAB 2: MAIN TASKS & SIDE QUESTS MANAGER (FULL CRUD)
+         ===================================================================== */}
+      {activeTab === "QUESTS" && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form
             onSubmit={handleCreateQuest}
-            className="p-6 rounded-2xl bg-card border border-border space-y-4"
+            className="p-6 rounded-2xl bg-card border border-border space-y-4 h-fit"
           >
             <h3 className="text-lg font-extrabold flex items-center gap-2">
-              <Plus className="w-5 h-5" /> Add Main Task Stand or Side Quest
+              <Plus className="w-5 h-5" /> Add Main Task or Side Quest
             </h3>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -324,34 +645,49 @@ export default function GameMasterPCDashboard() {
               </div>
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-muted-foreground">
-                Title
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Task D: Robotics Maze"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2">
+                <label className="text-xs font-bold text-muted-foreground">
+                  Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Placeholder Activity Title"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="text-xs font-bold text-muted-foreground">
+                  Max Teammates Assigned at Once
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={maxAssignees}
+                  onChange={(e) => setMaxAssignees(Number(e.target.value))}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                />
+              </div>
             </div>
 
             <div>
               <label className="text-xs font-bold text-muted-foreground">
-                Stand Location & Instructions
+                Stand Location & Description
               </label>
               <input
                 type="text"
-                placeholder="e.g. Stand D — Building B Room 204"
+                placeholder="Placeholder Stand Location"
                 value={standLocation}
                 onChange={(e) => setStandLocation(e.target.value)}
                 className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs mb-2"
               />
               <textarea
-                rows={2}
-                placeholder="Describe what the participant must do at this stand..."
+                rows={3}
+                placeholder="Placeholder instructions for participants..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs"
@@ -362,20 +698,126 @@ export default function GameMasterPCDashboard() {
               type="submit"
               className="w-full py-3 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold"
             >
-              Add Activity to Hunt
+              Add Activity
             </button>
           </form>
 
-          {/* Configure Progression & Team-vs-Team Duel Rules */}
+          <div className="lg:col-span-2 space-y-3">
+            {quests.map((q: any) => (
+              <div
+                key={q.id}
+                className="p-4 rounded-2xl bg-card border border-border flex flex-wrap items-center justify-between gap-4"
+              >
+                <div className="space-y-1 max-w-xl">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-muted">
+                      {q.type}
+                    </span>
+                    <span className="text-xs font-black">
+                      +{q.basePoints} PTS
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      • Max {q.maxAssignees} members
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-extrabold">{q.title}</h4>
+                  <p className="text-xs text-muted-foreground">
+                    {q.description}
+                  </p>
+                  {q.standLocation && (
+                    <div className="text-[11px] font-semibold text-muted-foreground">
+                      Location: {q.standLocation}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() =>
+                      adminAction({
+                        action: "UPDATE_QUEST",
+                        questId: q.id,
+                        isActive: !q.isActive,
+                      })
+                    }
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
+                      q.isActive
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-background text-muted-foreground border-border"
+                    }`}
+                  >
+                    {q.isActive ? "Active" : "Hidden"}
+                  </button>
+                  <button
+                    onClick={() =>
+                      adminAction(
+                        { action: "DELETE_QUEST", questId: q.id },
+                        `Deleted "${q.title}"`
+                      )
+                    }
+                    className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          TAB 3: PVP CHALLENGES MONITOR & DYNAMIC EVENT SETTINGS
+         ===================================================================== */}
+      {activeTab === "DUELS_CONFIG" && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <form
             onSubmit={handleSaveConfig}
             className="p-6 rounded-2xl bg-card border border-border space-y-4"
           >
             <h3 className="text-lg font-extrabold flex items-center gap-2">
-              <Settings className="w-5 h-5" /> Progression & PvP Challenge Rules
+              <Settings className="w-5 h-5" /> Dynamic Event & PvP Challenge
+              Configuration
             </h3>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-bold text-muted-foreground">
+                  Organization Name
+                </label>
+                <input
+                  type="text"
+                  value={organizationName}
+                  onChange={(e) => setOrganizationName(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground">
+                  Event Title
+                </label>
+                <input
+                  type="text"
+                  value={eventTitle}
+                  onChange={(e) => setEventTitle(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-muted-foreground">
+                Event Subtitle
+              </label>
+              <input
+                type="text"
+                value={eventSubtitle}
+                onChange={(e) => setEventSubtitle(e.target.value)}
+                className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div>
                 <label className="text-xs font-bold text-muted-foreground">
                   Target Treasure PTS
@@ -389,7 +831,7 @@ export default function GameMasterPCDashboard() {
               </div>
               <div>
                 <label className="text-xs font-bold text-muted-foreground">
-                  Default PvP Wager
+                  Default Wager PTS
                 </label>
                 <input
                   type="number"
@@ -400,7 +842,21 @@ export default function GameMasterPCDashboard() {
               </div>
               <div>
                 <label className="text-xs font-bold text-muted-foreground">
-                  Defender Win Multiplier
+                  Challenger Loss Mult
+                </label>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={challengerLossMult}
+                  onChange={(e) =>
+                    setChallengerLossMult(Number(e.target.value))
+                  }
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground">
+                  Defender Win Mult
                 </label>
                 <input
                   type="number"
@@ -416,8 +872,19 @@ export default function GameMasterPCDashboard() {
 
             <div>
               <label className="text-xs font-bold text-muted-foreground">
-                Final Treasure Clue (Revealed when Game Master scans Master Team
-                QR)
+                Team-vs-Team Challenge Rules Text (Shown on Participant Phones)
+              </label>
+              <textarea
+                rows={2}
+                value={duelRulesDescription}
+                onChange={(e) => setDuelRulesDescription(e.target.value)}
+                className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-muted-foreground">
+                Final Treasure Clue (Unlocked after Master Team QR Scan)
               </label>
               <textarea
                 rows={2}
@@ -431,68 +898,193 @@ export default function GameMasterPCDashboard() {
               type="submit"
               className="w-full py-3 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold"
             >
-              Save Hunt Rules
+              Save All Event & Challenge Settings
             </button>
           </form>
+
+          {/* Live PvP Duel Monitor */}
+          <div className="space-y-3">
+            <h3 className="text-lg font-extrabold">
+              Live Team-vs-Team Challenges ({duels.length})
+            </h3>
+            {duels.length === 0 ? (
+              <div className="p-6 rounded-2xl bg-card border border-border text-xs text-muted-foreground text-center">
+                No team challenges recorded yet.
+              </div>
+            ) : (
+              duels.map((d: any) => (
+                <div
+                  key={d.id}
+                  className="p-4 rounded-2xl bg-card border border-border space-y-2 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-extrabold">
+                      {d.challengeTitle} • {d.challenger?.name} vs{" "}
+                      {d.defender?.name}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-muted font-bold">
+                      {d.status}
+                    </span>
+                  </div>
+                  <div className="text-muted-foreground">
+                    Wager: {d.wagerPoints} PTS | Win: +{d.challengerWinReward} |
+                    Loss: -{d.challengerLossPenalty} | Defender Bonus: +
+                    {d.defenderWinReward}
+                  </div>
+                  {d.status === "PENDING" && (
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        onClick={async () => {
+                          await fetch("/api/staff/scan", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              action: "RESOLVE_TEAM_DUEL",
+                              duelId: d.id,
+                              challengerTeamId: d.challengerTeamId,
+                              defenderTeamId: d.defenderTeamId,
+                              wagerPoints: d.wagerPoints,
+                              winner: "CHALLENGER",
+                            }),
+                          });
+                          await fetchAll();
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-bold"
+                      >
+                        Challenger Won
+                      </button>
+                      <button
+                        onClick={async () => {
+                          await fetch("/api/staff/scan", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              action: "RESOLVE_TEAM_DUEL",
+                              duelId: d.id,
+                              challengerTeamId: d.challengerTeamId,
+                              defenderTeamId: d.defenderTeamId,
+                              wagerPoints: d.wagerPoints,
+                              winner: "DEFENDER",
+                            }),
+                          });
+                          await fetchAll();
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-primary font-bold"
+                      >
+                        Defender Won (2x)
+                      </button>
+                      <button
+                        onClick={() =>
+                          adminAction({ action: "CANCEL_DUEL", duelId: d.id })
+                        }
+                        className="px-3 py-1.5 rounded-lg border border-border text-muted-foreground"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
         </div>
       )}
 
-      {/* User Directory & Instant Verification / Role Assignment Table */}
-      <section className="space-y-3">
-        <h2 className="text-xl font-extrabold flex items-center gap-2">
-          <Users className="w-5 h-5" /> Participants & Staff Roster (
-          {users.length})
-        </h2>
-        <div className="rounded-2xl border border-border overflow-x-auto bg-card">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-border text-muted-foreground uppercase">
-              <tr>
-                <th className="p-3.5">Name</th>
-                <th className="p-3.5">EMSI Email</th>
-                <th className="p-3.5">Verified</th>
-                <th className="p-3.5">Role</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {users.map((u: any) => (
-                <tr key={u.id}>
-                  <td className="p-3.5 font-bold">{u.name}</td>
-                  <td className="p-3.5 text-muted-foreground">{u.email}</td>
-                  <td className="p-3.5">
-                    {u.isVerified ? (
-                      <span className="inline-flex items-center gap-1 font-bold">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Verified
-                      </span>
-                    ) : (
-                      <button
-                        onClick={() => handleVerifyUser(u.id)}
-                        className="px-2.5 py-1 rounded-lg bg-primary text-primary-foreground font-bold"
+      {/* =====================================================================
+          TAB 4: USERS & STAFF ROLES DIRECTORY
+         ===================================================================== */}
+      {activeTab === "USERS" && (
+        <section className="space-y-3">
+          <div className="rounded-2xl border border-border overflow-x-auto bg-card">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-border text-muted-foreground uppercase">
+                <tr>
+                  <th className="p-3.5">Name</th>
+                  <th className="p-3.5">Email</th>
+                  <th className="p-3.5">Verified</th>
+                  <th className="p-3.5">Team Assignment</th>
+                  <th className="p-3.5">Role</th>
+                  <th className="p-3.5">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {users.map((u: any) => (
+                  <tr key={u.id}>
+                    <td className="p-3.5 font-bold">{u.name}</td>
+                    <td className="p-3.5 text-muted-foreground">{u.email}</td>
+                    <td className="p-3.5">
+                      {u.isVerified ? (
+                        <span className="inline-flex items-center gap-1 font-bold">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Verified
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() =>
+                            adminAction({
+                              action: "VERIFY_USER",
+                              userId: u.id,
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-primary text-primary-foreground font-bold"
+                        >
+                          Instant Verify
+                        </button>
+                      )}
+                    </td>
+                    <td className="p-3.5">
+                      <select
+                        value={u.teamId || ""}
+                        onChange={(e) =>
+                          adminAction({
+                            action: "ASSIGN_USER_TEAM",
+                            userId: u.id,
+                            teamId: e.target.value || null,
+                          })
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-background border border-border font-bold"
                       >
-                        Instant Verify
-                      </button>
-                    )}
-                  </td>
-                  <td className="p-3.5">
-                    {user.role === "GAME_MASTER" ? (
+                        <option value="">-- Unassigned --</option>
+                        {teams.map((t: any) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="p-3.5">
                       <select
                         value={u.role}
-                        onChange={(e) => handleRoleChange(u.id, e.target.value)}
+                        onChange={(e) =>
+                          adminAction({
+                            action: "SET_USER_ROLE",
+                            userId: u.id,
+                            role: e.target.value,
+                          })
+                        }
                         className="px-2.5 py-1 rounded-lg bg-background border border-border font-bold"
                       >
                         <option value="PARTICIPANT">PARTICIPANT</option>
                         <option value="STAFF">STAFF</option>
                         <option value="GAME_MASTER">GAME_MASTER</option>
                       </select>
-                    ) : (
-                      <span className="font-bold">{u.role}</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                    </td>
+                    <td className="p-3.5">
+                      <button
+                        onClick={() =>
+                          adminAction({ action: "DELETE_USER", userId: u.id })
+                        }
+                        className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

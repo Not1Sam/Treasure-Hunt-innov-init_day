@@ -5,9 +5,30 @@ import { signQRToken } from "@/lib/qr-crypto";
 
 export async function GET() {
   try {
+    const config =
+      (await prisma.gameConfig.findUnique({ where: { id: "singleton" } })) || {
+        organizationName: "Placeholder Organization Name",
+        eventTitle: "Placeholder Initiation Day Treasure Hunt",
+        eventSubtitle:
+          "Complete stations, side quests, and team challenges to unlock the treasure.",
+        targetPointsForTreasure: 45,
+        requireAllMainTasks: true,
+        defaultDuelWager: 3,
+        duelChallengerWinMultiplier: 1,
+        duelChallengerLossPenalty: 1,
+        duelDefenderWinMultiplier: 2,
+        duelRulesDescription:
+          "Placeholder Challenge Rules: The initiating team must win the challenge to earn the reward. If they lose, they lose progression and the challenged team wins double progression.",
+        finalTreasureClue:
+          "Placeholder Final Treasure Location & Clue — Update this in the Admin Panel!",
+      };
+
     const session = await getServerSession();
     if (!session) {
-      return NextResponse.json({ authenticated: false }, { status: 200 });
+      return NextResponse.json(
+        { authenticated: false, config },
+        { status: 200 }
+      );
     }
 
     const user = await prisma.user.findUnique({
@@ -33,17 +54,19 @@ export async function GET() {
             },
             duelsInitiated: {
               include: {
+                challenger: { select: { id: true, name: true, points: true } },
                 defender: { select: { id: true, name: true, points: true } },
               },
               orderBy: { createdAt: "desc" },
-              take: 10,
+              take: 15,
             },
             duelsDefended: {
               include: {
                 challenger: { select: { id: true, name: true, points: true } },
+                defender: { select: { id: true, name: true, points: true } },
               },
               orderBy: { createdAt: "desc" },
-              take: 10,
+              take: 15,
             },
           },
         },
@@ -51,27 +74,31 @@ export async function GET() {
     });
 
     if (!user) {
-      return NextResponse.json({ authenticated: false }, { status: 200 });
+      return NextResponse.json(
+        { authenticated: false, config },
+        { status: 200 }
+      );
     }
 
-    const quests = await prisma.quest.findMany({
-      where: { isActive: true },
-      orderBy: { sortOrder: "asc" },
-    });
+    const [quests, allTeams] = await Promise.all([
+      prisma.quest.findMany({
+        where: { isActive: true },
+        orderBy: { sortOrder: "asc" },
+      }),
+      prisma.team.findMany({
+        where: {
+          status: { in: ["ACTIVE", "READY_FINAL"] },
+        },
+        select: {
+          id: true,
+          name: true,
+          points: true,
+          status: true,
+        },
+        orderBy: { points: "desc" },
+      }),
+    ]);
 
-    const config =
-      (await prisma.gameConfig.findUnique({ where: { id: "singleton" } })) || {
-        targetPointsForTreasure: 40,
-        requireAllMainTasks: true,
-        defaultDuelWager: 3,
-        duelChallengerWinMultiplier: 1,
-        duelChallengerLossPenalty: 1,
-        duelDefenderWinMultiplier: 2,
-        finalTreasureClue:
-          "Present this screen to the Game Master to claim the Final Treasure!",
-      };
-
-    // Generate personal QR code token (LOBBY if no team / assembling, TASK if in active team)
     const personalQrType =
       !user.team || user.team.status === "ASSEMBLING" ? "LOBBY" : "TASK";
     const personalQrToken = signQRToken(
@@ -80,7 +107,6 @@ export async function GET() {
       user.qrSecret
     );
 
-    // If user is the elected Team Leader, also provide DUEL QR and (when READY_FINAL) FINAL Master Team QR
     let teamLeaderFinalQrToken: string | null = null;
     let teamDuelQrToken: string | null = null;
 
@@ -126,6 +152,7 @@ export async function GET() {
             teamLeaderFinalQrToken,
           }
         : null,
+      otherTeams: allTeams.filter((t) => t.id !== user.teamId),
       quests,
       config,
     });

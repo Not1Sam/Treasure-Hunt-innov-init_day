@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "@/lib/auth";
-import type { Role, QuestType } from "@prisma/client";
+import type { Role, QuestType, TeamStatus } from "@prisma/client";
 
 export async function GET() {
   try {
@@ -48,11 +48,11 @@ export async function GET() {
       }),
       prisma.teamDuel.findMany({
         include: {
-          challenger: { select: { id: true, name: true } },
-          defender: { select: { id: true, name: true } },
+          challenger: { select: { id: true, name: true, points: true } },
+          defender: { select: { id: true, name: true, points: true } },
         },
         orderBy: { createdAt: "desc" },
-        take: 25,
+        take: 40,
       }),
       prisma.gameConfig.findUnique({ where: { id: "singleton" } }),
     ]);
@@ -78,7 +78,7 @@ export async function POST(req: Request) {
     const session = await getServerSession();
     if (!session || session.role !== "GAME_MASTER") {
       return NextResponse.json(
-        { error: "Game Master role required." },
+        { error: "Game Master / Admin credentials required." },
         { status: 403 }
       );
     }
@@ -86,6 +86,9 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { action } = body;
 
+    // -------------------------------------------------------------------------
+    // USER MANAGEMENT
+    // -------------------------------------------------------------------------
     if (action === "VERIFY_USER") {
       await prisma.user.update({
         where: { id: body.userId },
@@ -102,26 +105,134 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    if (action === "ASSIGN_USER_TEAM") {
+      await prisma.user.update({
+        where: { id: body.userId },
+        data: { teamId: body.teamId || null },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "DELETE_USER") {
+      await prisma.user.delete({
+        where: { id: body.userId },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    // -------------------------------------------------------------------------
+    // TEAM MANAGEMENT (CREATE, UPDATE POINTS/STATUS/LEADER, DELETE)
+    // -------------------------------------------------------------------------
+    if (action === "UPDATE_TEAM") {
+      const updated = await prisma.team.update({
+        where: { id: body.teamId },
+        data: {
+          name: body.name ? String(body.name).trim() : undefined,
+          points:
+            typeof body.points === "number"
+              ? Math.max(0, body.points)
+              : undefined,
+          status: body.status ? (body.status as TeamStatus) : undefined,
+          leaderId:
+            body.leaderId !== undefined ? body.leaderId || null : undefined,
+        },
+      });
+      return NextResponse.json({ ok: true, team: updated });
+    }
+
+    if (action === "DELETE_TEAM") {
+      await prisma.team.delete({
+        where: { id: body.teamId },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    // -------------------------------------------------------------------------
+    // QUEST & SIDE QUEST FULL CRUD
+    // -------------------------------------------------------------------------
     if (action === "CREATE_QUEST") {
+      const count = await prisma.quest.count();
       const quest = await prisma.quest.create({
         data: {
-          title: body.title,
-          description: body.description || "",
-          standLocation: body.standLocation || "",
+          title: String(body.title || "Placeholder Task").trim(),
+          description: String(body.description || "").trim(),
+          standLocation: String(body.standLocation || "").trim(),
           type: (body.type as QuestType) || "MAIN_TASK",
           basePoints: Number(body.basePoints) || 15,
           maxAssignees: Number(body.maxAssignees) || 2,
-          isRequired: body.type !== "SIDE_QUEST",
+          isRequired:
+            body.isRequired !== undefined
+              ? Boolean(body.isRequired)
+              : body.type !== "SIDE_QUEST",
+          isActive: true,
+          sortOrder: Number(body.sortOrder) || count + 1,
         },
       });
       return NextResponse.json({ ok: true, quest });
     }
 
+    if (action === "UPDATE_QUEST") {
+      const quest = await prisma.quest.update({
+        where: { id: body.questId },
+        data: {
+          title: body.title ? String(body.title).trim() : undefined,
+          description:
+            body.description !== undefined
+              ? String(body.description).trim()
+              : undefined,
+          standLocation:
+            body.standLocation !== undefined
+              ? String(body.standLocation).trim()
+              : undefined,
+          type: body.type ? (body.type as QuestType) : undefined,
+          basePoints:
+            body.basePoints !== undefined ? Number(body.basePoints) : undefined,
+          maxAssignees:
+            body.maxAssignees !== undefined
+              ? Number(body.maxAssignees)
+              : undefined,
+          isRequired:
+            body.isRequired !== undefined ? Boolean(body.isRequired) : undefined,
+          isActive:
+            body.isActive !== undefined ? Boolean(body.isActive) : undefined,
+        },
+      });
+      return NextResponse.json({ ok: true, quest });
+    }
+
+    if (action === "DELETE_QUEST") {
+      await prisma.quest.delete({
+        where: { id: body.questId },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    // -------------------------------------------------------------------------
+    // DUEL MANAGEMENT (CANCEL / DELETE)
+    // -------------------------------------------------------------------------
+    if (action === "CANCEL_DUEL") {
+      await prisma.teamDuel.update({
+        where: { id: body.duelId },
+        data: { status: "CANCELLED", resolvedAt: new Date() },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    // -------------------------------------------------------------------------
+    // DYNAMIC EVENT & CHALLENGE CONFIGURATION
+    // -------------------------------------------------------------------------
     if (action === "UPDATE_CONFIG") {
       const config = await prisma.gameConfig.upsert({
         where: { id: "singleton" },
         update: {
-          targetPointsForTreasure: Number(body.targetPointsForTreasure) || 40,
+          organizationName: String(
+            body.organizationName || "Placeholder Organization Name"
+          ).trim(),
+          eventTitle: String(
+            body.eventTitle || "Placeholder Initiation Day Treasure Hunt"
+          ).trim(),
+          eventSubtitle: String(body.eventSubtitle || "").trim(),
+          targetPointsForTreasure: Number(body.targetPointsForTreasure) || 45,
           requireAllMainTasks: Boolean(body.requireAllMainTasks),
           defaultDuelWager: Number(body.defaultDuelWager) || 3,
           duelChallengerWinMultiplier:
@@ -130,13 +241,12 @@ export async function POST(req: Request) {
             Number(body.duelChallengerLossPenalty) || 1.0,
           duelDefenderWinMultiplier:
             Number(body.duelDefenderWinMultiplier) || 2.0,
-          finalTreasureClue:
-            body.finalTreasureClue ||
-            "Present this screen to the Game Master to claim the Final Treasure!",
+          duelRulesDescription: String(body.duelRulesDescription || "").trim(),
+          finalTreasureClue: String(body.finalTreasureClue || "").trim(),
         },
         create: {
           id: "singleton",
-          targetPointsForTreasure: Number(body.targetPointsForTreasure) || 40,
+          targetPointsForTreasure: Number(body.targetPointsForTreasure) || 45,
         },
       });
       return NextResponse.json({ ok: true, config });

@@ -335,10 +335,72 @@ export async function POST(req: Request) {
     }
 
     // =========================================================================
-    // 5. STAFF / REFEREE: RESOLVE TEAM-VS-TEAM CHALLENGE (PVP DUEL)
+    // 5. STAFF / REFEREE: SCAN TEAM DUEL QR OR RESOLVE TEAM-VS-TEAM CHALLENGE
     // =========================================================================
+    if (action === "SCAN_DUEL_TEAM_QR") {
+      const { qrToken } = body;
+      const decoded = decodeQRToken(qrToken || "");
+      if (!decoded) {
+        return NextResponse.json(
+          { error: "Unrecognized QR code." },
+          { status: 400 }
+        );
+      }
+
+      // Accept either a Team DUEL QR or a Participant TASK QR (resolves their team)
+      let team = null;
+      if (decoded.payload.t === "DUEL" || decoded.payload.t === "FINAL") {
+        team = await prisma.team.findUnique({
+          where: { id: decoded.payload.id },
+        });
+        if (
+          team &&
+          !verifyQRTokenSignature(
+            decoded.payloadB64,
+            decoded.signature,
+            team.qrSecret,
+            decoded.payload.ts
+          )
+        ) {
+          return NextResponse.json(
+            { error: "Invalid or expired Team Duel QR signature." },
+            { status: 400 }
+          );
+        }
+      } else {
+        const user = await prisma.user.findUnique({
+          where: { id: decoded.payload.id },
+          include: { team: true },
+        });
+        if (
+          user &&
+          verifyQRTokenSignature(
+            decoded.payloadB64,
+            decoded.signature,
+            user.qrSecret,
+            decoded.payload.ts
+          )
+        ) {
+          team = user.team;
+        }
+      }
+
+      if (!team) {
+        return NextResponse.json(
+          { error: "Could not resolve an active Team from this QR code." },
+          { status: 404 }
+        );
+      }
+
+      return NextResponse.json({
+        ok: true,
+        message: `Scanned Team "${team.name}" (${team.points} pts)!`,
+        team: { id: team.id, name: team.name, points: team.points },
+      });
+    }
+
     if (action === "RESOLVE_TEAM_DUEL") {
-      const { challengerTeamId, defenderTeamId, wagerPoints, winner } = body;
+      const { duelId, challengerTeamId, defenderTeamId, wagerPoints, winner, challengeTitle } = body;
       if (!challengerTeamId || !defenderTeamId || challengerTeamId === defenderTeamId) {
         return NextResponse.json(
           { error: "Select two distinct teams for the challenge." },
@@ -363,34 +425,44 @@ export async function POST(req: Request) {
       const challengerWon = winner === "CHALLENGER";
 
       const duel = await prisma.$transaction(async (tx) => {
-        const createdDuel = await tx.teamDuel.create({
-          data: {
-            challengerTeamId,
-            defenderTeamId,
-            wagerPoints: wager,
-            challengerWinReward: winReward,
-            challengerLossPenalty: lossPenalty,
-            defenderWinReward: defenderBonus,
-            status: challengerWon ? "CHALLENGER_WON" : "DEFENDER_WON",
-            validatedByStaffId: session.userId,
-            resolvedAt: new Date(),
-          },
-          include: { challenger: true, defender: true },
-        });
+        const resolvedDuel = duelId
+          ? await tx.teamDuel.update({
+              where: { id: duelId },
+              data: {
+                status: challengerWon ? "CHALLENGER_WON" : "DEFENDER_WON",
+                validatedByStaffId: session.userId,
+                resolvedAt: new Date(),
+              },
+              include: { challenger: true, defender: true },
+            })
+          : await tx.teamDuel.create({
+              data: {
+                challengerTeamId,
+                defenderTeamId,
+                challengeTitle: challengeTitle || "Placeholder Team Challenge",
+                wagerPoints: wager,
+                challengerWinReward: winReward,
+                challengerLossPenalty: lossPenalty,
+                defenderWinReward: defenderBonus,
+                status: challengerWon ? "CHALLENGER_WON" : "DEFENDER_WON",
+                validatedByStaffId: session.userId,
+                resolvedAt: new Date(),
+              },
+              include: { challenger: true, defender: true },
+            });
 
         if (challengerWon) {
           await tx.team.update({
             where: { id: challengerTeamId },
-            data: { points: { increment: winReward } },
+            data: { points: { increment: resolvedDuel.challengerWinReward } },
           });
         } else {
-          // Challenger loses progression; Defender wins boosted (e.g. double) progression!
           const currentChallenger = await tx.team.findUnique({
             where: { id: challengerTeamId },
           });
           const newChallengerPts = Math.max(
             0,
-            (currentChallenger?.points || 0) - lossPenalty
+            (currentChallenger?.points || 0) - resolvedDuel.challengerLossPenalty
           );
           await tx.team.update({
             where: { id: challengerTeamId },
@@ -398,11 +470,11 @@ export async function POST(req: Request) {
           });
           await tx.team.update({
             where: { id: defenderTeamId },
-            data: { points: { increment: defenderBonus } },
+            data: { points: { increment: resolvedDuel.defenderWinReward } },
           });
         }
 
-        return createdDuel;
+        return resolvedDuel;
       });
 
       await evaluateTeamReadyForFinal(challengerTeamId);
@@ -411,8 +483,8 @@ export async function POST(req: Request) {
       return NextResponse.json({
         ok: true,
         message: challengerWon
-          ? `Challenger "${duel.challenger.name}" WON the challenge! (+${winReward} pts)`
-          : `Challenger "${duel.challenger.name}" lost (-${lossPenalty} pts)! Defender "${duel.defender.name}" wins +${defenderBonus} pts!`,
+          ? `Challenger "${duel.challenger.name}" WON the challenge! (+${duel.challengerWinReward} pts)`
+          : `Challenger "${duel.challenger.name}" lost (-${duel.challengerLossPenalty} pts)! Defender "${duel.defender.name}" wins +${duel.defenderWinReward} pts!`,
         duel,
       });
     }

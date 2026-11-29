@@ -40,12 +40,20 @@ export default function ParticipantPWA() {
   // Active dashboard tab
   const [activeTab, setActiveTab] = useState<"qr" | "tasks" | "duel">("qr");
 
+  // Team Leader PvP Challenge initiation state
+  const [defenderTeamId, setDefenderTeamId] = useState("");
+  const [challengeTitle, setChallengeTitle] = useState("");
+  const [wagerPoints, setWagerPoints] = useState<number>(3);
+
   const fetchState = useCallback(async () => {
     try {
       const res = await fetch("/api/me/state", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setState(data);
+        if (data?.config?.defaultDuelWager) {
+          setWagerPoints((prev) => prev || data.config.defaultDuelWager);
+        }
       }
     } catch {
       // silent polling retry
@@ -54,14 +62,16 @@ export default function ParticipantPWA() {
     }
   }, []);
 
-  // Poll every 2.5s so team scans, leader votes, and task completions animate in live
   useEffect(() => {
     fetchState();
+    // Register service worker for standalone PWA feel
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
     const interval = setInterval(fetchState, 2500);
     return () => clearInterval(interval);
   }, [fetchState]);
 
-  // Keep screen awake whenever user is verified (displaying QR codes)
   useScreenWakeLock(Boolean(state?.authenticated && state?.user?.isVerified));
 
   async function handleAuthSubmit(e: React.FormEvent) {
@@ -131,7 +141,7 @@ export default function ParticipantPWA() {
     });
     const data = await res.json();
     if (res.ok) {
-      setInfoMsg("New 6-digit code sent to your Outlook inbox!");
+      setInfoMsg("New 6-digit code sent to your school inbox!");
     } else {
       setErrorMsg(data.error || "Could not resend email.");
     }
@@ -162,11 +172,42 @@ export default function ParticipantPWA() {
     await fetchState();
   }
 
+  async function handleInitiateChallenge(e: React.FormEvent) {
+    e.preventDefault();
+    triggerHaptic(25);
+    setErrorMsg("");
+    setInfoMsg("");
+    const res = await fetch("/api/team/challenge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        defenderTeamId,
+        challengeTitle: challengeTitle || "Placeholder Team Challenge",
+        wagerPoints,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      triggerHaptic([40, 70, 40]);
+      setInfoMsg(data.message);
+      setChallengeTitle("");
+      await fetchState();
+    } else {
+      setErrorMsg(data.error || "Could not start challenge.");
+    }
+  }
+
   async function handleLogout() {
     triggerHaptic(15);
     await fetch("/api/auth/logout", { method: "POST" });
-    setState({ authenticated: false });
+    setState({ authenticated: false, config: state?.config });
   }
+
+  const user = state?.user;
+  const team = state?.team;
+  const otherTeams = state?.otherTeams || [];
+  const quests = state?.quests || [];
+  const config = state?.config || {};
 
   if (loading) {
     return (
@@ -177,16 +218,14 @@ export default function ParticipantPWA() {
           className="w-8 h-8 border-2 border-foreground border-t-transparent rounded-full"
         />
         <p className="mt-4 text-xs tracking-widest uppercase text-muted-foreground">
-          EMSI Innovation Club
+          {config.organizationName || "Loading Treasure Hunt..."}
         </p>
       </div>
     );
   }
 
-  const user = state?.user;
-  const team = state?.team;
-  const quests = state?.quests || [];
-  const config = state?.config;
+  const mainQuests = quests.filter((q: any) => q.type === "MAIN_TASK");
+  const sideQuests = quests.filter((q: any) => q.type === "SIDE_QUEST");
 
   return (
     <div className="h-[100dvh] w-screen overflow-hidden flex flex-col bg-background text-foreground select-none max-w-md mx-auto border-x border-border/40">
@@ -194,13 +233,13 @@ export default function ParticipantPWA() {
       <header className="px-5 pt-4 pb-3 border-b border-border flex items-center justify-between bg-background/95 backdrop-blur">
         <div>
           <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-            <span>EMSI Innovation Club</span>
+            <span>{config.organizationName || "Placeholder Organization"}</span>
             <span className="px-1.5 py-0.2 rounded bg-card border border-border text-[9px] font-mono">
               {process.env.NEXT_PUBLIC_APP_VERSION || "v1"}
             </span>
           </span>
           <h1 className="text-base font-bold tracking-tight">
-            {team ? `Team ${team.name}` : "Initiation Treasure Hunt"}
+            {team ? `Team ${team.name}` : config.eventTitle || "Treasure Hunt"}
           </h1>
         </div>
 
@@ -230,7 +269,7 @@ export default function ParticipantPWA() {
       <main className="flex-1 native-scroll px-5 py-5">
         <AnimatePresence mode="wait">
           {/* ===============================================================
-              SCREEN 1: REGISTRATION & SIGN IN (@emsi-edu.ma)
+              SCREEN 1: REGISTRATION & SIGN IN
              =============================================================== */}
           {!state?.authenticated && (
             <motion.div
@@ -247,15 +286,11 @@ export default function ParticipantPWA() {
                     : "Welcome Back"}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Sign in with your official{" "}
-                  <span className="font-semibold text-foreground">
-                    @emsi-edu.ma
-                  </span>{" "}
-                  school email to join the hunt.
+                  {config.eventSubtitle ||
+                    "Sign in with your school email to join the hunt."}
                 </p>
               </div>
 
-              {/* Segmented Toggle */}
               <div className="grid grid-cols-2 p-1 rounded-xl bg-card border border-border">
                 <button
                   type="button"
@@ -298,7 +333,7 @@ export default function ParticipantPWA() {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Yassine El Amrani"
+                      placeholder="Placeholder Student Name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       className="w-full px-4 py-3.5 rounded-xl bg-card border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
@@ -308,12 +343,12 @@ export default function ParticipantPWA() {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    EMSI School Email
+                    School Email
                   </label>
                   <input
                     type="email"
                     required
-                    placeholder="your.name@emsi-edu.ma"
+                    placeholder="student@emsi-edu.ma"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full px-4 py-3.5 rounded-xl bg-card border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
@@ -349,7 +384,7 @@ export default function ParticipantPWA() {
                   {submitting
                     ? "Please wait..."
                     : authMode === "register"
-                    ? "Create Account & Send Code"
+                    ? "Create Account & Verify Email"
                     : "Sign In"}
                   <ArrowRight className="w-4 h-4" />
                 </button>
@@ -358,7 +393,7 @@ export default function ParticipantPWA() {
           )}
 
           {/* ===============================================================
-              SCREEN 2: 6-DIGIT EMAIL VERIFICATION (VIA OUTLOOK)
+              SCREEN 2: 6-DIGIT EMAIL VERIFICATION
              =============================================================== */}
           {state?.authenticated && !user.isVerified && (
             <motion.div
@@ -372,7 +407,7 @@ export default function ParticipantPWA() {
                 <div className="w-12 h-12 rounded-2xl bg-primary text-primary-foreground mx-auto flex items-center justify-center">
                   <MailCheck className="w-6 h-6" />
                 </div>
-                <h2 className="text-xl font-extrabold">Check Your Outlook</h2>
+                <h2 className="text-xl font-extrabold">Verify Your Email</h2>
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   We sent a 6-digit verification code to{" "}
                   <span className="font-bold text-foreground">{user.email}</span>
@@ -420,7 +455,7 @@ export default function ParticipantPWA() {
                 className="w-full py-3 rounded-xl border border-border text-xs font-semibold flex items-center justify-center gap-2 active:scale-95 transition"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                Resend Code to Outlook
+                Resend Verification Email
               </button>
             </motion.div>
           )}
@@ -450,11 +485,10 @@ export default function ParticipantPWA() {
                   <p className="text-xs text-muted-foreground max-w-xs mx-auto">
                     {team
                       ? "Waiting for the Game Master to finish scanning the rest of your group..."
-                      : "Group up with your friends and present this QR code to the Game Master to form your team."}
+                      : "Group up with your teammates and show this QR code to the Game Master to create your team."}
                   </p>
                 </div>
 
-                {/* High-Contrast QR Card (Always White Pad for Camera Readability) */}
                 <div className="p-6 rounded-3xl bg-white text-black border-2 border-border shadow-sm mx-auto inline-block">
                   <QRCodeSVG
                     value={user.personalQrToken}
@@ -668,12 +702,11 @@ export default function ParticipantPWA() {
                     <div className="text-right">
                       <span className="text-2xl font-black">{team.points}</span>
                       <span className="text-xs text-muted-foreground font-bold block">
-                        / {config?.targetPointsForTreasure || 40} PTS
+                        / {config?.targetPointsForTreasure || 45} PTS
                       </span>
                     </div>
                   </div>
 
-                  {/* Animated Progress Bar */}
                   <div className="w-full h-3 rounded-full bg-muted overflow-hidden">
                     <motion.div
                       initial={{ width: 0 }}
@@ -682,7 +715,7 @@ export default function ParticipantPWA() {
                           100,
                           Math.round(
                             (team.points /
-                              (config?.targetPointsForTreasure || 40)) *
+                              (config?.targetPointsForTreasure || 45)) *
                               100
                           )
                         )}%`,
@@ -694,21 +727,30 @@ export default function ParticipantPWA() {
 
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <span>
-                      Tasks Completed: {team.completions.length} /{" "}
-                      {quests.filter((q: any) => q.type === "MAIN_TASK").length}
+                      Main Tasks:{" "}
+                      {
+                        team.completions.filter(
+                          (c: any) => c.quest?.type === "MAIN_TASK"
+                        ).length
+                      }{" "}
+                      / {mainQuests.length} • Side Quests:{" "}
+                      {
+                        team.completions.filter(
+                          (c: any) => c.quest?.type === "SIDE_QUEST"
+                        ).length
+                      }
                     </span>
                     <span className="font-bold text-foreground">
                       {team.status === "READY_FINAL"
                         ? "Ready for Game Master!"
-                        : "Hunt in Progress"}
+                        : "Hunt Active"}
                     </span>
                   </div>
                 </div>
 
-                {/* TAB 1: QR CODE VIEW (Personal Station QR + Team Leader Master QR) */}
+                {/* TAB 1: QR CODE VIEW */}
                 {activeTab === "qr" && (
                   <div className="space-y-5 text-center">
-                    {/* If READY_FINAL and user is Team Leader -> Show Master Team QR! */}
                     {team.status === "READY_FINAL" &&
                       team.leaderId === user.id &&
                       team.teamLeaderFinalQrToken && (
@@ -721,9 +763,9 @@ export default function ParticipantPWA() {
                               Present to Game Master!
                             </h3>
                             <p className="text-xs opacity-80">
-                              Your team finished all tasks! Show this Master QR
-                              code to the Game Master to unlock the Final
-                              Treasure.
+                              Your team completed all requirements! Show this
+                              Master Team QR code to the Game Master to unlock
+                              the Final Treasure.
                             </p>
                           </div>
                           <div className="p-5 rounded-2xl bg-white text-black inline-block mx-auto">
@@ -749,7 +791,6 @@ export default function ParticipantPWA() {
                         </div>
                       )}
 
-                    {/* Individual Task & Side Quest Validation QR */}
                     <div className="p-5 rounded-3xl bg-card border border-border space-y-3">
                       <div className="space-y-1">
                         <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
@@ -786,25 +827,25 @@ export default function ParticipantPWA() {
 
                 {/* TAB 2: PARALLEL MAIN TASKS & 1-2 MEMBER SIDE QUESTS */}
                 {activeTab === "tasks" && (
-                  <div className="space-y-4">
-                    <div className="space-y-1">
-                      <h3 className="text-lg font-extrabold">
-                        Divide & Conquer Missions
-                      </h3>
-                      <p className="text-xs text-muted-foreground">
-                        Tap a Main Task or Side Quest to let your teammates know
-                        which stand you are heading to.
-                      </p>
-                    </div>
-
+                  <div className="space-y-5">
                     {errorMsg && (
                       <div className="p-3 rounded-xl border border-foreground bg-card text-xs font-semibold">
                         {errorMsg}
                       </div>
                     )}
 
+                    {/* Main Task Stands */}
                     <div className="space-y-3">
-                      {quests.map((quest: any) => {
+                      <div>
+                        <h3 className="text-base font-extrabold">
+                          Main Task Stands ({mainQuests.length})
+                        </h3>
+                        <p className="text-xs text-muted-foreground">
+                          Divide your team across stands and get scanned by
+                          Station Staff.
+                        </p>
+                      </div>
+                      {mainQuests.map((quest: any) => {
                         const completed = team.completions.some(
                           (c: any) => c.questId === quest.id
                         );
@@ -828,9 +869,7 @@ export default function ParticipantPWA() {
                             <div className="flex items-start justify-between gap-2">
                               <div>
                                 <span className="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-md bg-muted text-foreground">
-                                  {quest.type === "SIDE_QUEST"
-                                    ? `Side Quest • Max ${quest.maxAssignees} Members`
-                                    : "Main Task"}
+                                  Main Task • Max {quest.maxAssignees} Assigned
                                 </span>
                                 <h4 className="font-extrabold text-sm mt-1.5">
                                   {quest.title}
@@ -852,7 +891,6 @@ export default function ParticipantPWA() {
                               </div>
                             )}
 
-                            {/* Show which teammates are currently assigned here */}
                             {assignedMembers.length > 0 && !completed && (
                               <div className="flex flex-wrap gap-1.5 pt-1">
                                 {assignedMembers.map((m: any) => (
@@ -894,6 +932,105 @@ export default function ParticipantPWA() {
                         );
                       })}
                     </div>
+
+                    {/* 1-2 Member Side Quests */}
+                    <div className="space-y-3 pt-2 border-t border-border">
+                      <div>
+                        <h3 className="text-base font-extrabold">
+                          Side Quests (1–2 Members Bonus Progression)
+                        </h3>
+                        <p className="text-xs text-muted-foreground">
+                          Send 1 or 2 members to complete a Side Quest and boost
+                          your team&apos;s progression!
+                        </p>
+                      </div>
+                      {sideQuests.map((quest: any) => {
+                        const completed = team.completions.some(
+                          (c: any) => c.questId === quest.id
+                        );
+                        const assignedMembers = team.members.filter(
+                          (m: any) => m.assignedQuestId === quest.id
+                        );
+                        const isAssignedToMe =
+                          user.assignedQuestId === quest.id;
+
+                        return (
+                          <div
+                            key={quest.id}
+                            className={`p-4 rounded-2xl border transition space-y-3 ${
+                              completed
+                                ? "bg-card/50 border-border opacity-75"
+                                : isAssignedToMe
+                                ? "bg-card border-2 border-primary"
+                                : "bg-card border-border"
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <span className="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-md bg-muted text-foreground">
+                                  Side Quest • Max {quest.maxAssignees} Members
+                                </span>
+                                <h4 className="font-extrabold text-sm mt-1.5">
+                                  {quest.title}
+                                </h4>
+                              </div>
+                              <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-primary text-primary-foreground shrink-0">
+                                +{quest.basePoints} PTS
+                              </span>
+                            </div>
+
+                            <p className="text-xs text-muted-foreground leading-relaxed">
+                              {quest.description}
+                            </p>
+
+                            {quest.standLocation && (
+                              <div className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
+                                <MapPin className="w-3.5 h-3.5" />
+                                {quest.standLocation}
+                              </div>
+                            )}
+
+                            {assignedMembers.length > 0 && !completed && (
+                              <div className="flex flex-wrap gap-1.5 pt-1">
+                                {assignedMembers.map((m: any) => (
+                                  <span
+                                    key={m.id}
+                                    className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-background border border-border"
+                                  >
+                                    {m.name}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            {completed ? (
+                              <div className="py-2 px-3 rounded-xl bg-background border border-border text-xs font-extrabold flex items-center gap-1.5">
+                                <CheckCircle2 className="w-4 h-4" />
+                                Side Quest Completed!
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleAssignQuest(
+                                    isAssignedToMe ? null : quest.id
+                                  )
+                                }
+                                className={`w-full py-2.5 rounded-xl text-xs font-bold transition active:scale-[0.98] ${
+                                  isAssignedToMe
+                                    ? "bg-primary text-primary-foreground"
+                                    : "bg-background border border-border text-foreground"
+                                }`}
+                              >
+                                {isAssignedToMe
+                                  ? "Embarking on Side Quest (Tap to Leave)"
+                                  : "Join Side Quest"}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
 
@@ -902,41 +1039,144 @@ export default function ParticipantPWA() {
                   <div className="space-y-4">
                     <div className="p-5 rounded-2xl bg-card border border-border space-y-2">
                       <span className="text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-1 rounded-full bg-primary text-primary-foreground">
-                        High-Stakes PvP
+                        Team-vs-Team Challenge
                       </span>
                       <h3 className="text-lg font-extrabold pt-1">
-                        Challenge Another Team
+                        High-Stakes Progression Duel
                       </h3>
                       <p className="text-xs text-muted-foreground leading-relaxed">
-                        Want to wager points against a rival team? Approach a
-                        Referee / Staff member with the other team:
+                        {config.duelRulesDescription}
                       </p>
-                      <ul className="text-xs space-y-1 pt-1 font-medium">
-                        <li>
-                          • <strong>If Challenger Wins:</strong> Earn +
-                          {config?.defaultDuelWager || 3} progression points.
-                        </li>
-                        <li>
-                          • <strong>If Challenger Loses:</strong> Lose -
-                          {config?.defaultDuelWager || 3} points, and the
-                          Defending team wins{" "}
-                          <strong>
-                            double (+
-                            {Math.round(
-                              (config?.defaultDuelWager || 3) *
-                                (config?.duelDefenderWinMultiplier || 2)
-                            )}{" "}
-                            pts)
-                          </strong>
-                          !
-                        </li>
-                      </ul>
+                      <div className="grid grid-cols-3 gap-2 pt-2 text-center">
+                        <div className="p-2.5 rounded-xl bg-background border border-border">
+                          <div className="text-[10px] text-muted-foreground font-bold uppercase">
+                            Challenger Win
+                          </div>
+                          <div className="text-sm font-black mt-0.5">
+                            +{Math.round(wagerPoints * (config.duelChallengerWinMultiplier || 1))} PTS
+                          </div>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-background border border-border">
+                          <div className="text-[10px] text-muted-foreground font-bold uppercase">
+                            Challenger Loss
+                          </div>
+                          <div className="text-sm font-black mt-0.5">
+                            -{Math.round(wagerPoints * (config.duelChallengerLossPenalty || 1))} PTS
+                          </div>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-background border border-border">
+                          <div className="text-[10px] text-muted-foreground font-bold uppercase">
+                            Defender Win
+                          </div>
+                          <div className="text-sm font-black mt-0.5">
+                            +{Math.round(wagerPoints * (config.duelDefenderWinMultiplier || 2))} PTS
+                          </div>
+                        </div>
+                      </div>
                     </div>
 
-                    {/* Recent Team Duels */}
+                    {/* Team Duel QR Card */}
+                    {team.teamDuelQrToken && (
+                      <div className="p-4 rounded-2xl bg-card border border-border text-center space-y-2">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block">
+                          Team Duel QR Code (Show to Referee Staff)
+                        </span>
+                        <div className="p-4 rounded-2xl bg-white text-black inline-block mx-auto">
+                          <QRCodeSVG
+                            value={team.teamDuelQrToken}
+                            size={160}
+                            level="M"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Team Leader Challenge Initiation Form */}
+                    {team.leaderId === user.id && (
+                      <form
+                        onSubmit={handleInitiateChallenge}
+                        className="p-4 rounded-2xl bg-card border-2 border-primary space-y-3"
+                      >
+                        <div className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5">
+                          <Crown className="w-4 h-4" /> Team Leader: Issue a
+                          Challenge
+                        </div>
+
+                        {errorMsg && (
+                          <div className="p-2.5 rounded-xl bg-background border border-foreground text-xs font-bold">
+                            {errorMsg}
+                          </div>
+                        )}
+                        {infoMsg && (
+                          <div className="p-2.5 rounded-xl bg-background border border-primary text-xs font-bold">
+                            {infoMsg}
+                          </div>
+                        )}
+
+                        <div>
+                          <label className="text-[11px] font-bold text-muted-foreground">
+                            Select Rival Team to Challenge
+                          </label>
+                          <select
+                            required
+                            value={defenderTeamId}
+                            onChange={(e) => setDefenderTeamId(e.target.value)}
+                            className="w-full mt-1 px-3 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
+                          >
+                            <option value="">-- Choose Target Team --</option>
+                            {otherTeams.map((ot: any) => (
+                              <option key={ot.id} value={ot.id}>
+                                Team {ot.name} ({ot.points} PTS)
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="text-[11px] font-bold text-muted-foreground">
+                              Challenge Title / Activity
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="Placeholder Duel"
+                              value={challengeTitle}
+                              onChange={(e) =>
+                                setChallengeTitle(e.target.value)
+                              }
+                              className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[11px] font-bold text-muted-foreground">
+                              Wager Points
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={50}
+                              value={wagerPoints}
+                              onChange={(e) =>
+                                setWagerPoints(Number(e.target.value))
+                              }
+                              className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                            />
+                          </div>
+                        </div>
+
+                        <button
+                          type="submit"
+                          className="w-full py-3 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold active:scale-95 transition"
+                        >
+                          Launch Team Challenge
+                        </button>
+                      </form>
+                    )}
+
+                    {/* Duel History */}
                     <div className="space-y-2">
                       <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                        Your Team Duel History
+                        Team Challenge Log
                       </h4>
                       {team.duelsInitiated.length === 0 &&
                       team.duelsDefended.length === 0 ? (
@@ -952,16 +1192,23 @@ export default function ParticipantPWA() {
                             >
                               <div>
                                 <div className="font-bold">
-                                  Wager: {d.wagerPoints} PTS
+                                  {d.challengeTitle || "Team Challenge"} •{" "}
+                                  {d.challenger?.name || "Challenger"} vs{" "}
+                                  {d.defender?.name || "Defender"}
                                 </div>
                                 <div className="text-muted-foreground">
-                                  Status: {d.status.replace("_", " ")}
+                                  Wager: {d.wagerPoints} PTS • Status:{" "}
+                                  <strong>{d.status.replace("_", " ")}</strong>
                                 </div>
                               </div>
-                              <span className="font-extrabold">
-                                {d.status === "CHALLENGER_WON"
-                                  ? `+${d.challengerWinReward} PTS`
-                                  : `Defender +${d.defenderWinReward} PTS`}
+                              <span className="font-extrabold text-right">
+                                {d.status === "PENDING"
+                                  ? "Awaiting Referee"
+                                  : d.status === "CHALLENGER_WON"
+                                  ? `Challenger +${d.challengerWinReward}`
+                                  : d.status === "DEFENDER_WON"
+                                  ? `Defender +${d.defenderWinReward}`
+                                  : "Cancelled"}
                               </span>
                             </div>
                           )
@@ -975,7 +1222,7 @@ export default function ParticipantPWA() {
         </AnimatePresence>
       </main>
 
-      {/* Native Mobile Bottom Navigation Bar (Visible during Active Hunt) */}
+      {/* Native Mobile Bottom Navigation Bar */}
       {state?.authenticated &&
         user?.isVerified &&
         team &&

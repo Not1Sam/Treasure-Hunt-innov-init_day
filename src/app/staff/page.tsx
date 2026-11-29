@@ -34,6 +34,9 @@ export default function StaffScannerPage() {
   const [challengerTeamId, setChallengerTeamId] = useState("");
   const [defenderTeamId, setDefenderTeamId] = useState("");
   const [wagerPoints, setWagerPoints] = useState(3);
+  const [duelScanTarget, setDuelScanTarget] = useState<
+    "CHALLENGER" | "DEFENDER"
+  >("CHALLENGER");
 
   // Camera & manual token state
   const [cameraActive, setCameraActive] = useState(false);
@@ -70,7 +73,6 @@ export default function StaffScannerPage() {
     loadData();
   }, [loadData]);
 
-  // Manage html5-qrcode camera instance
   useEffect(() => {
     if (!cameraActive) {
       if (scannerRef.current) {
@@ -99,7 +101,7 @@ export default function StaffScannerPage() {
           },
           () => {}
         );
-      } catch (err: any) {
+      } catch {
         setFeedback({
           type: "error",
           text: "Could not access camera. Ensure HTTPS or use manual token input below.",
@@ -116,7 +118,7 @@ export default function StaffScannerPage() {
         scannerRef.current = null;
       }
     };
-  }, [cameraActive, mode, activeTeamId, selectedQuestId]);
+  }, [cameraActive, mode, activeTeamId, selectedQuestId, duelScanTarget]);
 
   async function processScannedToken(qrToken: string) {
     setFeedback(null);
@@ -148,6 +150,11 @@ export default function StaffScannerPage() {
         questId: selectedQuestId,
         qrToken,
       };
+    } else if (mode === "DUEL") {
+      payload = {
+        action: "SCAN_DUEL_TEAM_QR",
+        qrToken,
+      };
     } else if (mode === "FINAL") {
       payload = {
         action: "VALIDATE_FINAL_TREASURE",
@@ -165,7 +172,24 @@ export default function StaffScannerPage() {
     const data = await res.json();
     if (res.ok) {
       triggerHaptic([50, 70, 50]);
-      setFeedback({ type: "success", text: data.message });
+      if (mode === "DUEL" && data.team) {
+        if (duelScanTarget === "CHALLENGER") {
+          setChallengerTeamId(data.team.id);
+          setDuelScanTarget("DEFENDER");
+          setFeedback({
+            type: "success",
+            text: `Set Challenger: Team "${data.team.name}". Now scan Defender Team QR!`,
+          });
+        } else {
+          setDefenderTeamId(data.team.id);
+          setFeedback({
+            type: "success",
+            text: `Set Defender: Team "${data.team.name}". Ready to declare winner!`,
+          });
+        }
+      } else {
+        setFeedback({ type: "success", text: data.message });
+      }
       setManualQrToken("");
       await loadData();
     } else {
@@ -217,16 +241,20 @@ export default function StaffScannerPage() {
     }
   }
 
-  async function handleResolveDuel(winner: "CHALLENGER" | "DEFENDER") {
+  async function handleResolveDuel(
+    winner: "CHALLENGER" | "DEFENDER",
+    pendingDuel?: any
+  ) {
     setFeedback(null);
     const res = await fetch("/api/staff/scan", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "RESOLVE_TEAM_DUEL",
-        challengerTeamId,
-        defenderTeamId,
-        wagerPoints,
+        duelId: pendingDuel?.id,
+        challengerTeamId: pendingDuel?.challengerTeamId || challengerTeamId,
+        defenderTeamId: pendingDuel?.defenderTeamId || defenderTeamId,
+        wagerPoints: pendingDuel?.wagerPoints || wagerPoints,
         winner,
       }),
     });
@@ -254,8 +282,7 @@ export default function StaffScannerPage() {
       <div className="h-[100dvh] flex flex-col items-center justify-center p-6 text-center space-y-4 bg-background text-foreground">
         <h1 className="text-xl font-extrabold">Restricted Area</h1>
         <p className="text-xs text-muted-foreground max-w-xs">
-          This scanner view is strictly reserved for EMSI Innovation Club Staff
-          and the Game Master.
+          This scanner view is strictly reserved for Staff and the Game Master.
         </p>
         <Link
           href="/"
@@ -270,11 +297,13 @@ export default function StaffScannerPage() {
   const isGameMaster = user.role === "GAME_MASTER";
   const teams = dashboard?.teams || [];
   const quests = dashboard?.quests || [];
+  const pendingDuels = (dashboard?.duels || []).filter(
+    (d: any) => d.status === "PENDING"
+  );
   const currentAssemblingTeam = teams.find((t: any) => t.id === activeTeamId);
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground max-w-md mx-auto border-x border-border/40 flex flex-col">
-      {/* Header */}
       <header className="px-4 py-3.5 border-b border-border flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <Link
@@ -285,7 +314,8 @@ export default function StaffScannerPage() {
           </Link>
           <div>
             <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block">
-              {user.role.replace("_", " ")}
+              {user.role.replace("_", " ")} •{" "}
+              {process.env.NEXT_PUBLIC_APP_VERSION || "v1"}
             </span>
             <h1 className="text-sm font-extrabold">Staff QR Scanner</h1>
           </div>
@@ -297,7 +327,7 @@ export default function StaffScannerPage() {
             className="px-3 py-1.5 rounded-lg bg-card border border-border text-xs font-bold flex items-center gap-1.5"
           >
             <Monitor className="w-3.5 h-3.5" />
-            PC Dashboard
+            Admin Panel
           </Link>
         )}
       </header>
@@ -492,75 +522,143 @@ export default function StaffScannerPage() {
 
         {/* MODE 3: TEAM-VS-TEAM CHALLENGE (PVP DUEL REFEREE) */}
         {mode === "DUEL" && (
-          <div className="p-4 rounded-2xl bg-card border border-border space-y-4">
-            <h3 className="text-sm font-extrabold">
-              Team-vs-Team Challenge Referee
-            </h3>
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-muted-foreground">
-                Initiating Team (Challenger — Must win or loses points)
-              </label>
-              <select
-                value={challengerTeamId}
-                onChange={(e) => setChallengerTeamId(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
-              >
-                <option value="">-- Select Challenger Team --</option>
-                {teams.map((t: any) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.points} PTS)
-                  </option>
+          <div className="space-y-4">
+            {/* Pending Duels Queue (Initiated by Team Leaders on their phones) */}
+            {pendingDuels.length > 0 && (
+              <div className="p-4 rounded-2xl bg-card border-2 border-primary space-y-3">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider">
+                  Pending Team Leader Challenges ({pendingDuels.length})
+                </h3>
+                {pendingDuels.map((d: any) => (
+                  <div
+                    key={d.id}
+                    className="p-3 rounded-xl bg-background border border-border space-y-2 text-xs"
+                  >
+                    <div className="font-bold">
+                      {d.challenger?.name} vs {d.defender?.name} ({d.wagerPoints}{" "}
+                      PTS)
+                    </div>
+                    <div className="text-muted-foreground">
+                      {d.challengeTitle}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleResolveDuel("CHALLENGER", d)}
+                        className="py-2 rounded-lg bg-primary text-primary-foreground font-extrabold"
+                      >
+                        {d.challenger?.name} Won (+{d.challengerWinReward})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleResolveDuel("DEFENDER", d)}
+                        className="py-2 rounded-lg border border-primary font-extrabold"
+                      >
+                        {d.defender?.name} Won (+{d.defenderWinReward})
+                      </button>
+                    </div>
+                  </div>
                 ))}
-              </select>
-            </div>
+              </div>
+            )}
 
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-muted-foreground">
-                Challenged Team (Defender — Wins double on defense!)
-              </label>
-              <select
-                value={defenderTeamId}
-                onChange={(e) => setDefenderTeamId(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
-              >
-                <option value="">-- Select Defender Team --</option>
-                {teams.map((t: any) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.points} PTS)
-                  </option>
-                ))}
-              </select>
-            </div>
+            <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-extrabold">
+                  Scan or Select Teams for Duel
+                </h3>
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setDuelScanTarget("CHALLENGER")}
+                    className={`px-2 py-1 rounded text-[10px] font-bold ${
+                      duelScanTarget === "CHALLENGER"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-background border border-border"
+                    }`}
+                  >
+                    Scan Challenger
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDuelScanTarget("DEFENDER")}
+                    className={`px-2 py-1 rounded text-[10px] font-bold ${
+                      duelScanTarget === "DEFENDER"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-background border border-border"
+                    }`}
+                  >
+                    Scan Defender
+                  </button>
+                </div>
+              </div>
 
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-muted-foreground">
-                Points Wagered
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={50}
-                value={wagerPoints}
-                onChange={(e) => setWagerPoints(Number(e.target.value))}
-                className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-sm font-bold"
-              />
-            </div>
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-muted-foreground">
+                  Initiating Team (Challenger — Must win or loses points)
+                </label>
+                <select
+                  value={challengerTeamId}
+                  onChange={(e) => setChallengerTeamId(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
+                >
+                  <option value="">-- Select or Scan Challenger Team --</option>
+                  {teams.map((t: any) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.points} PTS)
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => handleResolveDuel("CHALLENGER")}
-                className="py-3 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold"
-              >
-                Challenger Won
-              </button>
-              <button
-                type="button"
-                onClick={() => handleResolveDuel("DEFENDER")}
-                className="py-3 rounded-xl bg-background border-2 border-primary text-foreground text-xs font-extrabold"
-              >
-                Defender Won (2x)
-              </button>
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-muted-foreground">
+                  Challenged Team (Defender — Wins double on defense!)
+                </label>
+                <select
+                  value={defenderTeamId}
+                  onChange={(e) => setDefenderTeamId(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
+                >
+                  <option value="">-- Select or Scan Defender Team --</option>
+                  {teams.map((t: any) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.points} PTS)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-muted-foreground">
+                  Points Wagered
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={wagerPoints}
+                  onChange={(e) => setWagerPoints(Number(e.target.value))}
+                  className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-sm font-bold"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => handleResolveDuel("CHALLENGER")}
+                  className="py-3 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold"
+                >
+                  Challenger Won
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleResolveDuel("DEFENDER")}
+                  className="py-3 rounded-xl bg-background border-2 border-primary text-foreground text-xs font-extrabold"
+                >
+                  Defender Won (2x)
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -580,59 +678,58 @@ export default function StaffScannerPage() {
           </div>
         )}
 
-        {/* Camera QR Scanner Box (For QUEST, TEAM_BUILD, FINAL) */}
-        {mode !== "DUEL" && (
-          <div className="p-4 rounded-2xl bg-card border border-border space-y-4">
-            {!cameraActive ? (
+        {/* Camera QR Scanner Box (Available in all modes including DUEL) */}
+        <div className="p-4 rounded-2xl bg-card border border-border space-y-4">
+          {!cameraActive ? (
+            <button
+              type="button"
+              onClick={() => setCameraActive(true)}
+              className="w-full py-4 rounded-2xl bg-primary text-primary-foreground font-extrabold text-sm flex items-center justify-center gap-2 active:scale-95 transition"
+            >
+              <Camera className="w-5 h-5" />
+              {mode === "DUEL"
+                ? `Scan ${duelScanTarget} Team QR`
+                : "Open Camera QR Scanner"}
+            </button>
+          ) : (
+            <div className="space-y-3">
+              <div
+                id="staff-qr-reader"
+                className="w-full rounded-2xl overflow-hidden border border-border bg-black"
+              />
               <button
                 type="button"
-                onClick={() => setCameraActive(true)}
-                className="w-full py-4 rounded-2xl bg-primary text-primary-foreground font-extrabold text-sm flex items-center justify-center gap-2 active:scale-95 transition"
+                onClick={() => setCameraActive(false)}
+                className="w-full py-2.5 rounded-xl border border-border text-xs font-bold"
               >
-                <Camera className="w-5 h-5" />
-                Open Camera QR Scanner
+                Close Camera
               </button>
-            ) : (
-              <div className="space-y-3">
-                <div
-                  id="staff-qr-reader"
-                  className="w-full rounded-2xl overflow-hidden border border-border bg-black"
-                />
-                <button
-                  type="button"
-                  onClick={() => setCameraActive(false)}
-                  className="w-full py-2.5 rounded-xl border border-border text-xs font-bold"
-                >
-                  Close Camera
-                </button>
-              </div>
-            )}
+            </div>
+          )}
 
-            {/* Manual Token Input Fallback for Testing */}
-            <div className="pt-2 border-t border-border space-y-2">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
-                Or Paste QR Token (Testing / Fallback)
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="EMSI1...."
-                  value={manualQrToken}
-                  onChange={(e) => setManualQrToken(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono"
-                />
-                <button
-                  type="button"
-                  onClick={() => processScannedToken(manualQrToken)}
-                  disabled={!manualQrToken}
-                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold disabled:opacity-40"
-                >
-                  Validate
-                </button>
-              </div>
+          <div className="pt-2 border-t border-border space-y-2">
+            <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
+              Or Paste QR Token (Testing / Fallback)
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="EMSI1...."
+                value={manualQrToken}
+                onChange={(e) => setManualQrToken(e.target.value)}
+                className="flex-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono"
+              />
+              <button
+                type="button"
+                onClick={() => processScannedToken(manualQrToken)}
+                disabled={!manualQrToken}
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold disabled:opacity-40"
+              >
+                Validate
+              </button>
             </div>
           </div>
-        )}
+        </div>
       </main>
     </div>
   );
