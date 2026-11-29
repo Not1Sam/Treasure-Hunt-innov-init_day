@@ -1,3 +1,21 @@
+# Environment Variables & Secrets (STRICTLY IGNORED — Never commit secrets)
+.env
+.env.*
+!.env.example
+
+# AI Agent Memory, Skills & Tool Directories (Keep local, exclude from GitHub)
+AGENTS.md
+CLAUDE.md
+memory/
+skills/
+.opencode/
+.gemini/
+.agy/
+.claude/
+.cursor/
+.cursorrules
+.windsurfrules
+
 # Dependencies
 node_modules/
 .pnp
@@ -8,13 +26,6 @@ node_modules/
 out/
 build/
 dist/
-
-# Environment Variables & Secrets (Never commit real credentials)
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
 
 # Logs & OS files
 npm-debug.log*

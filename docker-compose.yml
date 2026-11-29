@@ -5,19 +5,20 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_APP_VERSION: ${NEXT_PUBLIC_APP_VERSION:-v1}
+        APP_VERSION: ${APP_VERSION:-v1}
     container_name: emsi-treasure-hunt-app
     restart: unless-stopped
     ports:
       - "3000:3000"
+    env_file:
+      - .env
     environment:
       - NODE_ENV=production
-      - DATABASE_URL=${DATABASE_URL:-postgresql://treasure:treasure_secret@db:5432/emsi_treasure_hunt?schema=public}
-      - JWT_SECRET=${JWT_SECRET:-change_me_in_production_jwt_secret_key_32chars}
-      - QR_HMAC_SECRET=${QR_HMAC_SECRET:-change_me_in_production_qr_hmac_secret_32chars}
-      - SMTP_HOST=${SMTP_HOST:-smtp}
-      - SMTP_PORT=${SMTP_PORT:-1025}
-      - SMTP_FROM=${SMTP_FROM:-"EMSI Innovation Club <no-reply@yourdomain.com>"}
-      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      - APP_VERSION=${APP_VERSION:-v1}
+      - NEXT_PUBLIC_APP_VERSION=${NEXT_PUBLIC_APP_VERSION:-v1}
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=public
     depends_on:
       db:
         condition: service_healthy
@@ -26,28 +27,29 @@ services:
     image: postgres:16-alpine
     container_name: emsi-treasure-hunt-db
     restart: unless-stopped
+    env_file:
+      - .env
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-treasure}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-treasure_secret}
-      POSTGRES_DB: ${POSTGRES_DB:-emsi_treasure_hunt}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-treasure} -d ${POSTGRES_DB:-emsi_treasure_hunt}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
-  # Lightweight self-hosted SMTP / Mailpit container (can be swapped for Postfix relay on Home Lab)
   smtp:
     image: axllent/mailpit:latest
     container_name: emsi-treasure-hunt-smtp
     restart: unless-stopped
     ports:
-      - "1025:1025" # SMTP port
-      - "8025:8025" # Web UI for viewing verification emails during stress tests
+      - "1025:1025"
+      - "8025:8025"
 
 volumes:
   postgres-data:
