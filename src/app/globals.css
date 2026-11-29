@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   SYSTEM-AWARE LIGHT & DARK THEME PALETTE (Currently Clean Monochrome B&W)
+   When custom Light & Dark palettes are provided, update variables here!
+   ========================================================================== */
+:root {
+  --bg: #ffffff;
+  --fg: #09090b;
+  --card: #f4f4f5;
+  --card-fg: #09090b;
+  --muted: #e4e4e7;
+  --muted-fg: #52525b;
+  --border: #d4d4d8;
+  --primary: #09090b;
+  --primary-fg: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #09090b;
+    --fg: #fafafa;
+    --card: #18181b;
+    --card-fg: #fafafa;
+    --muted: #27272a;
+    --muted-fg: #a1a1aa;
+    --border: #27272a;
+    --primary: #fafafa;
+    --primary-fg: #09090b;
+  }
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100dvh;
+  width: 100vw;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--fg);
+  overscroll-behavior-y: none;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+}
+
+/* Native mobile scroll container */
+.native-scroll {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}

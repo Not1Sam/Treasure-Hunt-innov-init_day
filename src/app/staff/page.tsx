@@ -1,0 +1,639 @@
+"use client";
+
+import React, { useEffect, useState, useRef, useCallback } from "react";
+import Link from "next/link";
+import {
+  Camera,
+  Users,
+  CheckCircle2,
+  Swords,
+  Trophy,
+  ArrowLeft,
+  Monitor,
+  Lock,
+  Plus,
+} from "lucide-react";
+import { triggerHaptic } from "@/lib/native-pwa";
+
+type ScannerMode = "QUEST" | "TEAM_BUILD" | "DUEL" | "FINAL";
+
+export default function StaffScannerPage() {
+  const [me, setMe] = useState<any>(null);
+  const [dashboard, setDashboard] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [mode, setMode] = useState<ScannerMode>("QUEST");
+
+  // Team assembly state (Game Master)
+  const [newTeamName, setNewTeamName] = useState("");
+  const [activeTeamId, setActiveTeamId] = useState("");
+
+  // Quest validation state (Station Staff)
+  const [selectedQuestId, setSelectedQuestId] = useState("");
+
+  // PvP Duel state
+  const [challengerTeamId, setChallengerTeamId] = useState("");
+  const [defenderTeamId, setDefenderTeamId] = useState("");
+  const [wagerPoints, setWagerPoints] = useState(3);
+
+  // Camera & manual token state
+  const [cameraActive, setCameraActive] = useState(false);
+  const [manualQrToken, setManualQrToken] = useState("");
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+  const scannerRef = useRef<any>(null);
+
+  const loadData = useCallback(async () => {
+    try {
+      const [meRes, dashRes] = await Promise.all([
+        fetch("/api/me/state", { cache: "no-store" }),
+        fetch("/api/admin/dashboard", { cache: "no-store" }),
+      ]);
+      const meData = await meRes.json();
+      setMe(meData);
+      if (dashRes.ok) {
+        const dashData = await dashRes.json();
+        setDashboard(dashData);
+        if (!selectedQuestId && dashData.quests?.length > 0) {
+          setSelectedQuestId(dashData.quests[0].id);
+        }
+      }
+    } catch {
+      // ignore
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedQuestId]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // Manage html5-qrcode camera instance
+  useEffect(() => {
+    if (!cameraActive) {
+      if (scannerRef.current) {
+        scannerRef.current.stop().catch(() => {});
+        scannerRef.current = null;
+      }
+      return;
+    }
+
+    let cancelled = false;
+    async function startScanner() {
+      try {
+        const { Html5Qrcode } = await import("html5-qrcode");
+        if (cancelled) return;
+        const qr = new Html5Qrcode("staff-qr-reader");
+        scannerRef.current = qr;
+        await qr.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 230, height: 230 } },
+          async (decodedText: string) => {
+            triggerHaptic([40, 60, 80]);
+            await qr.stop().catch(() => {});
+            scannerRef.current = null;
+            setCameraActive(false);
+            await processScannedToken(decodedText);
+          },
+          () => {}
+        );
+      } catch (err: any) {
+        setFeedback({
+          type: "error",
+          text: "Could not access camera. Ensure HTTPS or use manual token input below.",
+        });
+        setCameraActive(false);
+      }
+    }
+
+    startScanner();
+    return () => {
+      cancelled = true;
+      if (scannerRef.current) {
+        scannerRef.current.stop().catch(() => {});
+        scannerRef.current = null;
+      }
+    };
+  }, [cameraActive, mode, activeTeamId, selectedQuestId]);
+
+  async function processScannedToken(qrToken: string) {
+    setFeedback(null);
+    let payload: any = null;
+
+    if (mode === "TEAM_BUILD") {
+      if (!activeTeamId) {
+        setFeedback({
+          type: "error",
+          text: "Create or select a Team first before scanning members!",
+        });
+        return;
+      }
+      payload = {
+        action: "SCAN_MEMBER_INTO_TEAM",
+        teamId: activeTeamId,
+        qrToken,
+      };
+    } else if (mode === "QUEST") {
+      if (!selectedQuestId) {
+        setFeedback({
+          type: "error",
+          text: "Select which Task / Side Quest you are validating first!",
+        });
+        return;
+      }
+      payload = {
+        action: "VALIDATE_QUEST",
+        questId: selectedQuestId,
+        qrToken,
+      };
+    } else if (mode === "FINAL") {
+      payload = {
+        action: "VALIDATE_FINAL_TREASURE",
+        qrToken,
+      };
+    }
+
+    if (!payload) return;
+
+    const res = await fetch("/api/staff/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      triggerHaptic([50, 70, 50]);
+      setFeedback({ type: "success", text: data.message });
+      setManualQrToken("");
+      await loadData();
+    } else {
+      triggerHaptic(40);
+      setFeedback({ type: "error", text: data.error || "Scan failed." });
+    }
+  }
+
+  async function handleCreateTeam(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedback(null);
+    const res = await fetch("/api/staff/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "CREATE_TEAM",
+        teamName: newTeamName,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setNewTeamName("");
+      setActiveTeamId(data.team.id);
+      setFeedback({ type: "success", text: data.message });
+      await loadData();
+    } else {
+      setFeedback({ type: "error", text: data.error });
+    }
+  }
+
+  async function handleLockTeamStartVoting() {
+    if (!activeTeamId) return;
+    setFeedback(null);
+    const res = await fetch("/api/staff/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "LOCK_TEAM_START_VOTING",
+        teamId: activeTeamId,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      triggerHaptic([40, 80, 40]);
+      setFeedback({ type: "success", text: data.message });
+      await loadData();
+    } else {
+      setFeedback({ type: "error", text: data.error });
+    }
+  }
+
+  async function handleResolveDuel(winner: "CHALLENGER" | "DEFENDER") {
+    setFeedback(null);
+    const res = await fetch("/api/staff/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "RESOLVE_TEAM_DUEL",
+        challengerTeamId,
+        defenderTeamId,
+        wagerPoints,
+        winner,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      triggerHaptic([40, 80, 40]);
+      setFeedback({ type: "success", text: data.message });
+      await loadData();
+    } else {
+      setFeedback({ type: "error", text: data.error });
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="h-[100dvh] flex items-center justify-center bg-background text-foreground text-sm font-bold">
+        Loading Staff Scanner...
+      </div>
+    );
+  }
+
+  const user = me?.user;
+  if (!user || (user.role !== "STAFF" && user.role !== "GAME_MASTER")) {
+    return (
+      <div className="h-[100dvh] flex flex-col items-center justify-center p-6 text-center space-y-4 bg-background text-foreground">
+        <h1 className="text-xl font-extrabold">Restricted Area</h1>
+        <p className="text-xs text-muted-foreground max-w-xs">
+          This scanner view is strictly reserved for EMSI Innovation Club Staff
+          and the Game Master.
+        </p>
+        <Link
+          href="/"
+          className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
+        >
+          Return to Participant App
+        </Link>
+      </div>
+    );
+  }
+
+  const isGameMaster = user.role === "GAME_MASTER";
+  const teams = dashboard?.teams || [];
+  const quests = dashboard?.quests || [];
+  const currentAssemblingTeam = teams.find((t: any) => t.id === activeTeamId);
+
+  return (
+    <div className="min-h-[100dvh] bg-background text-foreground max-w-md mx-auto border-x border-border/40 flex flex-col">
+      {/* Header */}
+      <header className="px-4 py-3.5 border-b border-border flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <Link
+            href="/"
+            className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </Link>
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block">
+              {user.role.replace("_", " ")}
+            </span>
+            <h1 className="text-sm font-extrabold">Staff QR Scanner</h1>
+          </div>
+        </div>
+
+        {isGameMaster && (
+          <Link
+            href="/admin"
+            className="px-3 py-1.5 rounded-lg bg-card border border-border text-xs font-bold flex items-center gap-1.5"
+          >
+            <Monitor className="w-3.5 h-3.5" />
+            PC Dashboard
+          </Link>
+        )}
+      </header>
+
+      {/* Mode Switcher Tabs */}
+      <div className="p-3 grid grid-cols-4 gap-1.5 border-b border-border bg-card/50">
+        <button
+          type="button"
+          onClick={() => {
+            setMode("QUEST");
+            setFeedback(null);
+          }}
+          className={`py-2 px-1 rounded-xl text-[11px] font-bold flex flex-col items-center gap-1 transition ${
+            mode === "QUEST"
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground"
+          }`}
+        >
+          <CheckCircle2 className="w-4 h-4" />
+          Stand Task
+        </button>
+
+        {isGameMaster && (
+          <button
+            type="button"
+            onClick={() => {
+              setMode("TEAM_BUILD");
+              setFeedback(null);
+            }}
+            className={`py-2 px-1 rounded-xl text-[11px] font-bold flex flex-col items-center gap-1 transition ${
+              mode === "TEAM_BUILD"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground"
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            Set Team
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => {
+            setMode("DUEL");
+            setFeedback(null);
+          }}
+          className={`py-2 px-1 rounded-xl text-[11px] font-bold flex flex-col items-center gap-1 transition ${
+            mode === "DUEL"
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground"
+          }`}
+        >
+          <Swords className="w-4 h-4" />
+          PvP Duel
+        </button>
+
+        {isGameMaster && (
+          <button
+            type="button"
+            onClick={() => {
+              setMode("FINAL");
+              setFeedback(null);
+            }}
+            className={`py-2 px-1 rounded-xl text-[11px] font-bold flex flex-col items-center gap-1 transition ${
+              mode === "FINAL"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground"
+            }`}
+          >
+            <Trophy className="w-4 h-4" />
+            Final QR
+          </button>
+        )}
+      </div>
+
+      {/* Main Content */}
+      <main className="flex-1 p-4 space-y-4 overflow-y-auto">
+        {feedback && (
+          <div
+            className={`p-3.5 rounded-2xl border text-xs font-bold ${
+              feedback.type === "success"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card text-foreground border-foreground"
+            }`}
+          >
+            {feedback.text}
+          </div>
+        )}
+
+        {/* MODE 1: STATION STAFF TASK / SIDE QUEST VALIDATION */}
+        {mode === "QUEST" && (
+          <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
+            <label className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground block">
+              1. Select Your Task Stand / Side Quest
+            </label>
+            <select
+              value={selectedQuestId}
+              onChange={(e) => setSelectedQuestId(e.target.value)}
+              className="w-full px-3.5 py-3 rounded-xl bg-background border border-border text-sm font-bold"
+            >
+              {quests.map((q: any) => (
+                <option key={q.id} value={q.id}>
+                  [{q.type === "SIDE_QUEST" ? "SIDE" : "MAIN"}] {q.title} (+
+                  {q.basePoints} pts)
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-muted-foreground">
+              Scan a participant&apos;s QR code below once they complete this
+              activity to credit their entire team.
+            </p>
+          </div>
+        )}
+
+        {/* MODE 2: GAME MASTER TEAM CREATION & MEMBER SCANNING */}
+        {mode === "TEAM_BUILD" && isGameMaster && (
+          <div className="space-y-4">
+            <form
+              onSubmit={handleCreateTeam}
+              className="p-4 rounded-2xl bg-card border border-border space-y-3"
+            >
+              <label className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground block">
+                1. Ask Group for Team Name & Create Team
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="Enter chosen Team Name..."
+                  value={newTeamName}
+                  onChange={(e) => setNewTeamName(e.target.value)}
+                  className="flex-1 px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1"
+                >
+                  <Plus className="w-4 h-4" /> Create
+                </button>
+              </div>
+            </form>
+
+            <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
+              <label className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground block">
+                2. Active Team Being Assembled
+              </label>
+              <select
+                value={activeTeamId}
+                onChange={(e) => setActiveTeamId(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm font-bold"
+              >
+                <option value="">-- Select Team to Scan Members Into --</option>
+                {teams.map((t: any) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.members.length} members • {t.status})
+                  </option>
+                ))}
+              </select>
+
+              {currentAssemblingTeam && (
+                <div className="space-y-2 pt-2">
+                  <div className="text-xs font-bold text-muted-foreground">
+                    Members in {currentAssemblingTeam.name} (
+                    {currentAssemblingTeam.members.length}):
+                  </div>
+                  {currentAssemblingTeam.members.map((m: any) => (
+                    <div
+                      key={m.id}
+                      className="px-3 py-2 rounded-xl bg-background border border-border text-xs font-semibold flex justify-between"
+                    >
+                      <span>{m.name}</span>
+                      <span className="text-muted-foreground">{m.email}</span>
+                    </div>
+                  ))}
+
+                  {currentAssemblingTeam.status === "ASSEMBLING" &&
+                    currentAssemblingTeam.members.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleLockTeamStartVoting}
+                        className="w-full mt-2 py-3 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold flex items-center justify-center gap-1.5"
+                      >
+                        <Lock className="w-4 h-4" />
+                        Lock Team & Trigger Team Leader Vote on Phones
+                      </button>
+                    )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* MODE 3: TEAM-VS-TEAM CHALLENGE (PVP DUEL REFEREE) */}
+        {mode === "DUEL" && (
+          <div className="p-4 rounded-2xl bg-card border border-border space-y-4">
+            <h3 className="text-sm font-extrabold">
+              Team-vs-Team Challenge Referee
+            </h3>
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-muted-foreground">
+                Initiating Team (Challenger — Must win or loses points)
+              </label>
+              <select
+                value={challengerTeamId}
+                onChange={(e) => setChallengerTeamId(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
+              >
+                <option value="">-- Select Challenger Team --</option>
+                {teams.map((t: any) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.points} PTS)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-muted-foreground">
+                Challenged Team (Defender — Wins double on defense!)
+              </label>
+              <select
+                value={defenderTeamId}
+                onChange={(e) => setDefenderTeamId(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
+              >
+                <option value="">-- Select Defender Team --</option>
+                {teams.map((t: any) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.points} PTS)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-muted-foreground">
+                Points Wagered
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={wagerPoints}
+                onChange={(e) => setWagerPoints(Number(e.target.value))}
+                className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-sm font-bold"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => handleResolveDuel("CHALLENGER")}
+                className="py-3 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold"
+              >
+                Challenger Won
+              </button>
+              <button
+                type="button"
+                onClick={() => handleResolveDuel("DEFENDER")}
+                className="py-3 rounded-xl bg-background border-2 border-primary text-foreground text-xs font-extrabold"
+              >
+                Defender Won (2x)
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* MODE 4: FINAL TREASURE MASTER QR SCAN */}
+        {mode === "FINAL" && isGameMaster && (
+          <div className="p-4 rounded-2xl bg-card border border-border space-y-2">
+            <h3 className="text-sm font-extrabold">
+              Final Treasure Master QR Validation
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Ask the Team Leader to present their unlocked{" "}
+              <strong>Master Team QR Code</strong>. Scanning it verifies all
+              tasks are complete and unlocks the Final Treasure clue on every
+              team member&apos;s phone!
+            </p>
+          </div>
+        )}
+
+        {/* Camera QR Scanner Box (For QUEST, TEAM_BUILD, FINAL) */}
+        {mode !== "DUEL" && (
+          <div className="p-4 rounded-2xl bg-card border border-border space-y-4">
+            {!cameraActive ? (
+              <button
+                type="button"
+                onClick={() => setCameraActive(true)}
+                className="w-full py-4 rounded-2xl bg-primary text-primary-foreground font-extrabold text-sm flex items-center justify-center gap-2 active:scale-95 transition"
+              >
+                <Camera className="w-5 h-5" />
+                Open Camera QR Scanner
+              </button>
+            ) : (
+              <div className="space-y-3">
+                <div
+                  id="staff-qr-reader"
+                  className="w-full rounded-2xl overflow-hidden border border-border bg-black"
+                />
+                <button
+                  type="button"
+                  onClick={() => setCameraActive(false)}
+                  className="w-full py-2.5 rounded-xl border border-border text-xs font-bold"
+                >
+                  Close Camera
+                </button>
+              </div>
+            )}
+
+            {/* Manual Token Input Fallback for Testing */}
+            <div className="pt-2 border-t border-border space-y-2">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
+                Or Paste QR Token (Testing / Fallback)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="EMSI1...."
+                  value={manualQrToken}
+                  onChange={(e) => setManualQrToken(e.target.value)}
+                  className="flex-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => processScannedToken(manualQrToken)}
+                  disabled={!manualQrToken}
+                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold disabled:opacity-40"
+                >
+                  Validate
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

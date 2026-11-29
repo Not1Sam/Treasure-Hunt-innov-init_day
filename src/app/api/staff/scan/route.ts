@@ -1,0 +1,494 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getServerSession } from "@/lib/auth";
+import { decodeQRToken, verifyQRTokenSignature } from "@/lib/qr-crypto";
+
+/**
+ * Helper to check if a team has met the requirements to unlock the Team Leader's Master Team QR (`READY_FINAL`).
+ */
+async function evaluateTeamReadyForFinal(teamId: string) {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    include: { completions: true },
+  });
+  if (!team || team.status === "COMPLETED") return;
+
+  const config = await prisma.gameConfig.findUnique({
+    where: { id: "singleton" },
+  });
+  const requiredMainQuests = await prisma.quest.findMany({
+    where: { isActive: true, type: "MAIN_TASK", isRequired: true },
+  });
+
+  const completedQuestIds = new Set(team.completions.map((c) => c.questId));
+  const allMainDone =
+    requiredMainQuests.length > 0 &&
+    requiredMainQuests.every((q) => completedQuestIds.has(q.id));
+
+  const targetPoints = config?.targetPointsForTreasure ?? 40;
+  const requireAllMain = config?.requireAllMainTasks ?? true;
+
+  const qualifies = requireAllMain
+    ? allMainDone
+    : team.points >= targetPoints || allMainDone;
+
+  if (qualifies && team.status === "ACTIVE") {
+    await prisma.team.update({
+      where: { id: team.id },
+      data: { status: "READY_FINAL" },
+    });
+  } else if (!qualifies && team.status === "READY_FINAL") {
+    await prisma.team.update({
+      where: { id: team.id },
+      data: { status: "ACTIVE" },
+    });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const session = await getServerSession();
+    if (
+      !session ||
+      (session.role !== "STAFF" && session.role !== "GAME_MASTER")
+    ) {
+      return NextResponse.json(
+        { error: "Staff or Game Master role required." },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json();
+    const { action } = body;
+
+    // =========================================================================
+    // 1. GAME MASTER: CREATE NEW TEAM (ASSEMBLING)
+    // =========================================================================
+    if (action === "CREATE_TEAM") {
+      if (session.role !== "GAME_MASTER") {
+        return NextResponse.json(
+          { error: "Only the Game Master can create teams." },
+          { status: 403 }
+        );
+      }
+      const teamName = (body.teamName || "").trim();
+      if (!teamName || teamName.length < 2) {
+        return NextResponse.json(
+          { error: "Please enter a valid Team Name." },
+          { status: 400 }
+        );
+      }
+      const existing = await prisma.team.findUnique({
+        where: { name: teamName },
+      });
+      if (existing) {
+        return NextResponse.json(
+          { error: "A team with that name already exists." },
+          { status: 409 }
+        );
+      }
+      const team = await prisma.team.create({
+        data: { name: teamName, status: "ASSEMBLING" },
+        include: { members: true },
+      });
+      return NextResponse.json({
+        ok: true,
+        message: `Team "${team.name}" created! Now scan each member's Lobby QR code.`,
+        team,
+      });
+    }
+
+    // =========================================================================
+    // 2. GAME MASTER: SCAN PARTICIPANT LOBBY QR INTO TEAM
+    // =========================================================================
+    if (action === "SCAN_MEMBER_INTO_TEAM") {
+      if (session.role !== "GAME_MASTER") {
+        return NextResponse.json(
+          { error: "Only the Game Master can assign members to teams." },
+          { status: 403 }
+        );
+      }
+      const { qrToken, teamId } = body;
+      if (!qrToken || !teamId) {
+        return NextResponse.json(
+          { error: "Missing QR token or target team." },
+          { status: 400 }
+        );
+      }
+
+      const decoded = decodeQRToken(qrToken);
+      if (!decoded || decoded.payload.t !== "LOBBY") {
+        return NextResponse.json(
+          { error: "Invalid Lobby QR code." },
+          { status: 400 }
+        );
+      }
+
+      const participant = await prisma.user.findUnique({
+        where: { id: decoded.payload.id },
+      });
+      if (!participant) {
+        return NextResponse.json(
+          { error: "Participant not found." },
+          { status: 404 }
+        );
+      }
+
+      const validSig = verifyQRTokenSignature(
+        decoded.payloadB64,
+        decoded.signature,
+        participant.qrSecret,
+        decoded.payload.ts
+      );
+      if (!validSig) {
+        return NextResponse.json(
+          { error: "QR signature expired or invalid. Ask participant to check their screen." },
+          { status: 400 }
+        );
+      }
+
+      await prisma.user.update({
+        where: { id: participant.id },
+        data: {
+          teamId,
+          isVerified: true, // Scanning by Game Master also ensures verification
+          votedForId: null,
+        },
+      });
+
+      const updatedTeam = await prisma.team.findUnique({
+        where: { id: teamId },
+        include: {
+          members: { select: { id: true, name: true, email: true } },
+        },
+      });
+
+      return NextResponse.json({
+        ok: true,
+        message: `Added ${participant.name} to Team "${updatedTeam?.name}"!`,
+        participant: {
+          id: participant.id,
+          name: participant.name,
+          email: participant.email,
+        },
+        team: updatedTeam,
+      });
+    }
+
+    // =========================================================================
+    // 3. GAME MASTER: LOCK TEAM & START IN-APP LEADER VOTE
+    // =========================================================================
+    if (action === "LOCK_TEAM_START_VOTING") {
+      if (session.role !== "GAME_MASTER") {
+        return NextResponse.json(
+          { error: "Only the Game Master can lock a team." },
+          { status: 403 }
+        );
+      }
+      const { teamId, teamName } = body;
+      const team = await prisma.team.findUnique({
+        where: { id: teamId },
+        include: { members: true },
+      });
+      if (!team) {
+        return NextResponse.json({ error: "Team not found." }, { status: 404 });
+      }
+      if (team.members.length === 0) {
+        return NextResponse.json(
+          { error: "Scan at least 1 participant into the team before locking." },
+          { status: 400 }
+        );
+      }
+
+      const updated = await prisma.team.update({
+        where: { id: teamId },
+        data: {
+          name: teamName ? teamName.trim() : team.name,
+          status: "VOTING",
+        },
+        include: { members: true },
+      });
+
+      return NextResponse.json({
+        ok: true,
+        message: `Team "${updated.name}" is now locked! All ${updated.members.length} members can now vote for their Team Leader on their phones.`,
+        team: updated,
+      });
+    }
+
+    // =========================================================================
+    // 4. STATION STAFF: VALIDATE MAIN TASK OR SIDE QUEST VIA PARTICIPANT QR
+    // =========================================================================
+    if (action === "VALIDATE_QUEST") {
+      const { qrToken, questId } = body;
+      if (!qrToken || !questId) {
+        return NextResponse.json(
+          { error: "Please select the Task/Stand and scan the participant's QR code." },
+          { status: 400 }
+        );
+      }
+
+      const decoded = decodeQRToken(qrToken);
+      if (!decoded) {
+        return NextResponse.json(
+          { error: "Unrecognized QR code format." },
+          { status: 400 }
+        );
+      }
+
+      const participant = await prisma.user.findUnique({
+        where: { id: decoded.payload.id },
+        include: { team: true },
+      });
+
+      if (!participant || !participant.team) {
+        return NextResponse.json(
+          { error: "Participant does not belong to an active team." },
+          { status: 400 }
+        );
+      }
+
+      const validSig = verifyQRTokenSignature(
+        decoded.payloadB64,
+        decoded.signature,
+        participant.qrSecret,
+        decoded.payload.ts
+      );
+      if (!validSig) {
+        return NextResponse.json(
+          { error: "QR signature expired or invalid." },
+          { status: 400 }
+        );
+      }
+
+      if (
+        participant.team.status !== "ACTIVE" &&
+        participant.team.status !== "READY_FINAL"
+      ) {
+        return NextResponse.json(
+          {
+            error: `Team "${participant.team.name}" is currently in ${participant.team.status} phase (must finish leader vote first).`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const quest = await prisma.quest.findUnique({ where: { id: questId } });
+      if (!quest) {
+        return NextResponse.json(
+          { error: "Selected Task/Side Quest not found." },
+          { status: 404 }
+        );
+      }
+
+      const existingCompletion = await prisma.questCompletion.findUnique({
+        where: {
+          teamId_questId: {
+            teamId: participant.team.id,
+            questId: quest.id,
+          },
+        },
+      });
+
+      if (existingCompletion) {
+        return NextResponse.json(
+          {
+            error: `Team "${participant.team.name}" has ALREADY completed "${quest.title}"!`,
+          },
+          { status: 409 }
+        );
+      }
+
+      await prisma.$transaction([
+        prisma.questCompletion.create({
+          data: {
+            teamId: participant.team.id,
+            questId: quest.id,
+            completedById: participant.id,
+            validatedById: session.userId,
+            pointsAwarded: quest.basePoints,
+          },
+        }),
+        prisma.team.update({
+          where: { id: participant.team.id },
+          data: {
+            points: { increment: quest.basePoints },
+          },
+        }),
+        prisma.user.update({
+          where: { id: participant.id },
+          data: { assignedQuestId: null },
+        }),
+      ]);
+
+      await evaluateTeamReadyForFinal(participant.team.id);
+
+      const updatedTeam = await prisma.team.findUnique({
+        where: { id: participant.team.id },
+      });
+
+      return NextResponse.json({
+        ok: true,
+        message: `Validated "${quest.title}" for Team "${participant.team.name}" (${participant.name})! +${quest.basePoints} pts!`,
+        team: updatedTeam,
+      });
+    }
+
+    // =========================================================================
+    // 5. STAFF / REFEREE: RESOLVE TEAM-VS-TEAM CHALLENGE (PVP DUEL)
+    // =========================================================================
+    if (action === "RESOLVE_TEAM_DUEL") {
+      const { challengerTeamId, defenderTeamId, wagerPoints, winner } = body;
+      if (!challengerTeamId || !defenderTeamId || challengerTeamId === defenderTeamId) {
+        return NextResponse.json(
+          { error: "Select two distinct teams for the challenge." },
+          { status: 400 }
+        );
+      }
+
+      const config = await prisma.gameConfig.findUnique({
+        where: { id: "singleton" },
+      });
+      const wager = Math.max(1, Number(wagerPoints) || config?.defaultDuelWager || 3);
+      const winReward = Math.round(
+        wager * (config?.duelChallengerWinMultiplier ?? 1.0)
+      );
+      const lossPenalty = Math.round(
+        wager * (config?.duelChallengerLossPenalty ?? 1.0)
+      );
+      const defenderBonus = Math.round(
+        wager * (config?.duelDefenderWinMultiplier ?? 2.0)
+      );
+
+      const challengerWon = winner === "CHALLENGER";
+
+      const duel = await prisma.$transaction(async (tx) => {
+        const createdDuel = await tx.teamDuel.create({
+          data: {
+            challengerTeamId,
+            defenderTeamId,
+            wagerPoints: wager,
+            challengerWinReward: winReward,
+            challengerLossPenalty: lossPenalty,
+            defenderWinReward: defenderBonus,
+            status: challengerWon ? "CHALLENGER_WON" : "DEFENDER_WON",
+            validatedByStaffId: session.userId,
+            resolvedAt: new Date(),
+          },
+          include: { challenger: true, defender: true },
+        });
+
+        if (challengerWon) {
+          await tx.team.update({
+            where: { id: challengerTeamId },
+            data: { points: { increment: winReward } },
+          });
+        } else {
+          // Challenger loses progression; Defender wins boosted (e.g. double) progression!
+          const currentChallenger = await tx.team.findUnique({
+            where: { id: challengerTeamId },
+          });
+          const newChallengerPts = Math.max(
+            0,
+            (currentChallenger?.points || 0) - lossPenalty
+          );
+          await tx.team.update({
+            where: { id: challengerTeamId },
+            data: { points: newChallengerPts },
+          });
+          await tx.team.update({
+            where: { id: defenderTeamId },
+            data: { points: { increment: defenderBonus } },
+          });
+        }
+
+        return createdDuel;
+      });
+
+      await evaluateTeamReadyForFinal(challengerTeamId);
+      await evaluateTeamReadyForFinal(defenderTeamId);
+
+      return NextResponse.json({
+        ok: true,
+        message: challengerWon
+          ? `Challenger "${duel.challenger.name}" WON the challenge! (+${winReward} pts)`
+          : `Challenger "${duel.challenger.name}" lost (-${lossPenalty} pts)! Defender "${duel.defender.name}" wins +${defenderBonus} pts!`,
+        duel,
+      });
+    }
+
+    // =========================================================================
+    // 6. GAME MASTER: VALIDATE TEAM LEADER'S MASTER TEAM QR FOR FINAL TREASURE
+    // =========================================================================
+    if (action === "VALIDATE_FINAL_TREASURE") {
+      if (session.role !== "GAME_MASTER") {
+        return NextResponse.json(
+          { error: "Only the Game Master can validate the Master Team QR code." },
+          { status: 403 }
+        );
+      }
+
+      const { qrToken } = body;
+      const decoded = decodeQRToken(qrToken || "");
+      if (!decoded || decoded.payload.t !== "FINAL") {
+        return NextResponse.json(
+          {
+            error:
+              "This is not a Master Team QR code. Only the Team Leader's unlocked Final QR code can unlock the treasure.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const team = await prisma.team.findUnique({
+        where: { id: decoded.payload.id },
+        include: { members: true, completions: true },
+      });
+
+      if (!team) {
+        return NextResponse.json({ error: "Team not found." }, { status: 404 });
+      }
+
+      const validSig = verifyQRTokenSignature(
+        decoded.payloadB64,
+        decoded.signature,
+        team.qrSecret,
+        decoded.payload.ts
+      );
+      if (!validSig) {
+        return NextResponse.json(
+          { error: "Invalid or expired Master Team QR signature." },
+          { status: 400 }
+        );
+      }
+
+      if (team.status !== "READY_FINAL" && team.status !== "COMPLETED") {
+        return NextResponse.json(
+          {
+            error: `Team "${team.name}" has not finished all required tasks yet!`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const updated = await prisma.team.update({
+        where: { id: team.id },
+        data: { status: "COMPLETED" },
+      });
+
+      return NextResponse.json({
+        ok: true,
+        message: `TREASURE ACCESS GRANTED for Team "${updated.name}"! All teammates' phones have now unlocked the Final Treasure location.`,
+        team: updated,
+      });
+    }
+
+    return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+  } catch (err) {
+    console.error("[Staff Scan API Error]", err);
+    return NextResponse.json(
+      { error: "Scan processing failed." },
+      { status: 500 }
+    );
+  }
+}
