@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PARTICIPANT
+  STAFF
+  GAME_MASTER
+}
+
+enum TeamStatus {
+  ASSEMBLING   // Game Master is scanning members' Lobby QR codes into the team
+  VOTING       // Team members are voting in-app for their Team Leader
+  ACTIVE       // Hunting: Parallel Main Tasks, 1-2 Member Side Quests, Team-vs-Team Duels
+  READY_FINAL  // All required tasks/points reached; Team Leader Master QR unlocked
+  COMPLETED    // Game Master validated Master Team QR; Final Treasure unlocked!
+}
+
+enum QuestType {
+  MAIN_TASK    // Standard station activity
+  SIDE_QUEST   // Optional 1-2 member bonus activity for progression
+}
+
+enum DuelStatus {
+  PENDING
+  CHALLENGER_WON
+  DEFENDER_WON
+  CANCELLED
+}
+
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique // Strictly validated to @emsi-edu.ma
+  name            String
+  passwordHash    String
+  isVerified      Boolean  @default(false)
+  verifyCode      String?  // 6-digit OTP sent via self-hosted SMTP
+  verifyExpiresAt DateTime?
+  role            Role     @default(PARTICIPANT)
+  qrSecret        String   @default(uuid())
+
+  teamId          String?
+  team            Team?    @relation("TeamMembers", fields: [teamId], references: [id], onDelete: SetNull)
+  votedForId      String?  // In-app Team Leader election vote target (can vote for self)
+  assignedQuestId String?  // Current parallel Main Task or Side Quest this member is tackling
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Team {
+  id              String     @id @default(cuid())
+  name            String     @unique
+  status          TeamStatus @default(ASSEMBLING)
+  leaderId        String?    @unique
+  points          Int        @default(0)
+  qrSecret        String     @default(uuid()) // Used to sign the Team Leader's Master Team QR
+
+  members         User[]            @relation("TeamMembers")
+  completions     QuestCompletion[]
+  duelsInitiated  TeamDuel[]        @relation("ChallengerTeam")
+  duelsDefended   TeamDuel[]        @relation("DefenderTeam")
+
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+}
+
+model Quest {
+  id              String            @id @default(cuid())
+  title           String
+  description     String
+  standLocation   String?
+  type            QuestType         @default(MAIN_TASK)
+  basePoints      Int               @default(10)
+  maxAssignees    Int               @default(4) // 1-2 for SIDE_QUEST
+  isRequired      Boolean           @default(true)
+  isActive        Boolean           @default(true)
+  sortOrder       Int               @default(0)
+
+  completions     QuestCompletion[]
+  createdAt       DateTime          @default(now())
+}
+
+model QuestCompletion {
+  id              String   @id @default(cuid())
+  teamId          String
+  questId         String
+  completedById   String   // The team member whose QR was scanned at the stand
+  validatedById   String   // The Staff member who scanned it
+  pointsAwarded   Int
+  createdAt       DateTime @default(now())
+
+  team            Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  quest           Quest    @relation(fields: [questId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, questId])
+}
+
+model TeamDuel {
+  id                    String     @id @default(cuid())
+  challengerTeamId      String
+  defenderTeamId        String
+  wagerPoints           Int        @default(3)
+  challengerWinReward   Int        @default(3)
+  challengerLossPenalty Int        @default(3)
+  defenderWinReward     Int        @default(6) // e.g., Double progression reward for defender
+  status                DuelStatus @default(PENDING)
+  validatedByStaffId    String?
+  notes                 String?
+  createdAt             DateTime   @default(now())
+  resolvedAt            DateTime?
+
+  challenger            Team       @relation("ChallengerTeam", fields: [challengerTeamId], references: [id], onDelete: Cascade)
+  defender              Team       @relation("DefenderTeam", fields: [defenderTeamId], references: [id], onDelete: Cascade)
+}
+
+model GameConfig {
+  id                          String  @id @default("singleton")
+  targetPointsForTreasure     Int     @default(100)
+  requireAllMainTasks         Boolean @default(true)
+  defaultDuelWager            Int     @default(3)
+  duelChallengerWinMultiplier Float   @default(1.0)
+  duelChallengerLossPenalty   Float   @default(1.0)
+  duelDefenderWinMultiplier   Float   @default(2.0)
+  finalTreasureClue           String  @default("Congratulations! Present this screen to the Game Master at the Innovation Hub to claim the Final Treasure!")
+}
