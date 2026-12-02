@@ -63,6 +63,7 @@ model Team {
 
   members         User[]            @relation("TeamMembers")
   completions     QuestCompletion[]
+  unlocks         QuestUnlock[]
   duelsInitiated  TeamDuel[]        @relation("ChallengerTeam")
   duelsDefended   TeamDuel[]        @relation("DefenderTeam")
 
@@ -71,19 +72,35 @@ model Team {
 }
 
 model Quest {
-  id              String            @id @default(cuid())
-  title           String
-  description     String
-  standLocation   String?
-  type            QuestType         @default(MAIN_TASK)
-  basePoints      Int               @default(10)
-  maxAssignees    Int               @default(2)
-  isRequired      Boolean           @default(true)
-  isActive        Boolean           @default(true)
-  sortOrder       Int               @default(0)
+  id                  String            @id @default(cuid())
+  title               String
+  description         String
+  standLocation       String?
+  type                QuestType         @default(MAIN_TASK)
+  basePoints          Int               @default(10)
+  maxAssignees        Int               @default(2)
+  isRequired          Boolean           @default(true)
+  isActive            Boolean           @default(true)
+  requireCypherUnlock Boolean           @default(true)
+  qrSecret            String            @default(uuid())
+  sortOrder           Int               @default(0)
 
-  completions     QuestCompletion[]
-  createdAt       DateTime          @default(now())
+  completions         QuestCompletion[]
+  unlocks             QuestUnlock[]
+  createdAt           DateTime          @default(now())
+}
+
+model QuestUnlock {
+  id           String   @id @default(cuid())
+  teamId       String
+  questId      String
+  unlockedById String
+  createdAt    DateTime @default(now())
+
+  team         Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  quest        Quest    @relation(fields: [questId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, questId])
 }
 
 model QuestCompletion {

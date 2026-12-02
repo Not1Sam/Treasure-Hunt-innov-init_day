@@ -6,12 +6,12 @@ if (!rawQrSecret && process.env.NODE_ENV === "production") {
 }
 const QR_HMAC_SECRET = rawQrSecret || "dev_only_fallback_qr_secret";
 
-export type QRTokenType = "LOBBY" | "TASK" | "DUEL" | "FINAL";
+export type QRTokenType = "LOBBY" | "TASK" | "DUEL" | "FINAL" | "CYPHER";
 
 export interface QRTokenPayload {
   v: 1;
   t: QRTokenType;
-  id: string; // userId for LOBBY/TASK, teamId for DUEL/FINAL
+  id: string; // userId for LOBBY/TASK, teamId for DUEL/FINAL, questId for CYPHER
   ts: number; // Unix seconds
 }
 

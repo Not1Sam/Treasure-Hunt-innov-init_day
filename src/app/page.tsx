@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -19,6 +19,8 @@ import {
   MailCheck,
   UserCheck,
   MapPin,
+  Camera,
+  Lock,
 } from "lucide-react";
 import Link from "next/link";
 import { triggerHaptic, useScreenWakeLock } from "@/lib/native-pwa";
@@ -44,6 +46,15 @@ export default function ParticipantPWA() {
   const [defenderTeamId, setDefenderTeamId] = useState("");
   const [challengeTitle, setChallengeTitle] = useState("");
   const [wagerPoints, setWagerPoints] = useState<number>(3);
+
+  // Paper Cypher QR scanner state
+  const [cypherCameraActive, setCypherCameraActive] = useState(false);
+  const [cypherTokenInput, setCypherTokenInput] = useState("");
+  const [unlockedBanner, setUnlockedBanner] = useState<{
+    title: string;
+    standLocation: string;
+  } | null>(null);
+  const cypherScannerRef = useRef<any>(null);
 
   const fetchState = useCallback(async () => {
     try {
@@ -202,6 +213,86 @@ export default function ParticipantPWA() {
     await fetch("/api/auth/logout", { method: "POST" });
     setState({ authenticated: false, config: state?.config });
   }
+
+  const handleScanCypher = useCallback(
+    async (rawToken: string) => {
+      const token = rawToken.trim();
+      if (!token) return;
+      setErrorMsg("");
+      setInfoMsg("");
+      setSubmitting(true);
+      try {
+        const res = await fetch("/api/team/scan-cypher", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ qrToken: token }),
+        });
+        const data = await res.json();
+        if (res.ok && data.quest) {
+          triggerHaptic([40, 60, 80]);
+          setUnlockedBanner({
+            title: data.quest.title,
+            standLocation: data.quest.standLocation,
+          });
+          setCypherTokenInput("");
+          await fetchState();
+        } else {
+          setErrorMsg(data.error || "Invalid Cypher Paper QR code.");
+        }
+      } catch {
+        setErrorMsg("Network error while verifying Cypher QR.");
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [fetchState]
+  );
+
+  useEffect(() => {
+    if (!cypherCameraActive) {
+      if (cypherScannerRef.current) {
+        cypherScannerRef.current.stop().catch(() => {});
+        cypherScannerRef.current = null;
+      }
+      return;
+    }
+
+    let cancelled = false;
+    async function startScanner() {
+      try {
+        const { Html5Qrcode } = await import("html5-qrcode");
+        if (cancelled) return;
+        const qr = new Html5Qrcode("participant-cypher-reader");
+        cypherScannerRef.current = qr;
+        await qr.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          async (decodedText: string) => {
+            triggerHaptic([40, 60, 80]);
+            await qr.stop().catch(() => {});
+            cypherScannerRef.current = null;
+            setCypherCameraActive(false);
+            await handleScanCypher(decodedText);
+          },
+          () => {}
+        );
+      } catch {
+        setErrorMsg(
+          "Camera access unavailable. Paste the Cypher QR code below instead."
+        );
+        setCypherCameraActive(false);
+      }
+    }
+    startScanner();
+
+    return () => {
+      cancelled = true;
+      if (cypherScannerRef.current) {
+        cypherScannerRef.current.stop().catch(() => {});
+        cypherScannerRef.current = null;
+      }
+    };
+  }, [cypherCameraActive, handleScanCypher]);
 
   const user = state?.user;
   const team = state?.team;
@@ -834,6 +925,68 @@ export default function ParticipantPWA() {
                       </div>
                     )}
 
+                    {/* Paper Cypher QR Scanner */}
+                    <div className="p-4 rounded-2xl border-2 border-primary bg-card space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-extrabold flex items-center gap-1.5">
+                            <QrCode className="w-4 h-4" />
+                            Scan Paper Cypher QR
+                          </h3>
+                          <p className="text-[11px] text-muted-foreground">
+                            Cracked a paper cypher? Scan its QR code here to reveal where to go on campus.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic(15);
+                            setCypherCameraActive(!cypherCameraActive);
+                          }}
+                          className="px-3 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 shrink-0"
+                        >
+                          <Camera className="w-3.5 h-3.5" />
+                          {cypherCameraActive ? "Stop" : "Scan"}
+                        </button>
+                      </div>
+
+                      {cypherCameraActive && (
+                        <div className="rounded-xl overflow-hidden border border-border bg-background">
+                          <div id="participant-cypher-reader" className="w-full" />
+                        </div>
+                      )}
+
+                      {unlockedBanner && (
+                        <div className="p-3 rounded-xl bg-primary text-primary-foreground space-y-1">
+                          <p className="text-[11px] font-extrabold uppercase tracking-wider">
+                            Campus Location Unlocked: {unlockedBanner.title}
+                          </p>
+                          <p className="text-sm font-black flex items-center gap-1.5">
+                            <MapPin className="w-4 h-4 shrink-0" />
+                            {unlockedBanner.standLocation}
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={cypherTokenInput}
+                          onChange={(e) => setCypherTokenInput(e.target.value)}
+                          placeholder="Or paste EMSI1... cypher code"
+                          className="flex-1 px-3 py-2 rounded-xl border border-border bg-background text-xs outline-none focus:border-primary"
+                        />
+                        <button
+                          type="button"
+                          disabled={submitting || !cypherTokenInput.trim()}
+                          onClick={() => handleScanCypher(cypherTokenInput)}
+                          className="px-3 py-2 rounded-xl border border-border bg-background text-xs font-bold disabled:opacity-50"
+                        >
+                          Unlock
+                        </button>
+                      </div>
+                    </div>
+
                     {/* Main Task Stands */}
                     <div className="space-y-3">
                       <div>
@@ -884,10 +1037,15 @@ export default function ParticipantPWA() {
                               {quest.description}
                             </p>
 
-                            {quest.standLocation && (
+                            {quest.isUnlocked && quest.standLocation ? (
+                              <div className="text-[11px] font-bold text-foreground flex items-center gap-1 bg-muted/60 px-2.5 py-1.5 rounded-lg">
+                                <MapPin className="w-3.5 h-3.5 shrink-0" />
+                                Campus Location: {quest.standLocation}
+                              </div>
+                            ) : (
                               <div className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                                <MapPin className="w-3.5 h-3.5" />
-                                {quest.standLocation}
+                                <Lock className="w-3.5 h-3.5 shrink-0" />
+                                Location locked — scan paper Cypher QR to reveal where to go
                               </div>
                             )}
 
@@ -983,10 +1141,15 @@ export default function ParticipantPWA() {
                               {quest.description}
                             </p>
 
-                            {quest.standLocation && (
+                            {quest.isUnlocked && quest.standLocation ? (
+                              <div className="text-[11px] font-bold text-foreground flex items-center gap-1 bg-muted/60 px-2.5 py-1.5 rounded-lg">
+                                <MapPin className="w-3.5 h-3.5 shrink-0" />
+                                Campus Location: {quest.standLocation}
+                              </div>
+                            ) : (
                               <div className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                                <MapPin className="w-3.5 h-3.5" />
-                                {quest.standLocation}
+                                <Lock className="w-3.5 h-3.5 shrink-0" />
+                                Location locked — scan paper Cypher QR to reveal where to go
                               </div>
                             )}
 

@@ -39,6 +39,7 @@ export default function StaffScannerPage() {
   >("CHALLENGER");
 
   // Camera & manual token state
+  const [customPoints, setCustomPoints] = useState<string>("");
   const [cameraActive, setCameraActive] = useState(false);
   const [manualQrToken, setManualQrToken] = useState("");
   const [feedback, setFeedback] = useState<{
@@ -149,6 +150,7 @@ export default function StaffScannerPage() {
         action: "VALIDATE_QUEST",
         questId: selectedQuestId,
         qrToken,
+        customPoints: customPoints.trim() !== "" ? Number(customPoints) : undefined,
       };
     } else if (mode === "DUEL") {
       payload = {
@@ -425,7 +427,11 @@ export default function StaffScannerPage() {
             </label>
             <select
               value={selectedQuestId}
-              onChange={(e) => setSelectedQuestId(e.target.value)}
+              onChange={(e) => {
+                setSelectedQuestId(e.target.value);
+                const found = quests.find((q: any) => q.id === e.target.value);
+                setCustomPoints(found ? String(found.basePoints) : "");
+              }}
               className="w-full px-3.5 py-3 rounded-xl bg-background border border-border text-sm font-bold"
             >
               {quests.map((q: any) => (
@@ -435,9 +441,25 @@ export default function StaffScannerPage() {
                 </option>
               ))}
             </select>
+
+            <div>
+              <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
+                Points to Award Team (Optional Override)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={1000}
+                value={customPoints}
+                onChange={(e) => setCustomPoints(e.target.value)}
+                placeholder="Default quest base points"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm font-bold"
+              />
+            </div>
+
             <p className="text-xs text-muted-foreground">
               Scan a participant&apos;s QR code below once they complete this
-              activity to credit their entire team.
+              challenge to assign points to their team.
             </p>
           </div>
         )}

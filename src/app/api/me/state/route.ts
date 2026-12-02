@@ -52,6 +52,12 @@ export async function GET() {
               },
               orderBy: { createdAt: "desc" },
             },
+            unlocks: {
+              select: {
+                questId: true,
+                createdAt: true,
+              },
+            },
             duelsInitiated: {
               include: {
                 challenger: { select: { id: true, name: true, points: true } },
@@ -124,6 +130,35 @@ export async function GET() {
       }
     }
 
+    const unlockedSet = new Set(
+      (user.team?.unlocks || []).map((u) => u.questId)
+    );
+    const completedSet = new Set(
+      (user.team?.completions || []).map((c) => c.questId)
+    );
+    const isStaffOrGM = user.role === "STAFF" || user.role === "GAME_MASTER";
+
+    const safeQuests = quests.map((q) => {
+      const isUnlocked =
+        isStaffOrGM ||
+        !q.requireCypherUnlock ||
+        unlockedSet.has(q.id) ||
+        completedSet.has(q.id);
+      return {
+        id: q.id,
+        title: q.title,
+        description: q.description,
+        standLocation: isUnlocked ? q.standLocation : null,
+        type: q.type,
+        basePoints: q.basePoints,
+        maxAssignees: q.maxAssignees,
+        isRequired: q.isRequired,
+        requireCypherUnlock: q.requireCypherUnlock,
+        isUnlocked,
+        sortOrder: q.sortOrder,
+      };
+    });
+
     return NextResponse.json({
       authenticated: true,
       user: {
@@ -146,6 +181,7 @@ export async function GET() {
             points: user.team.points,
             members: user.team.members,
             completions: user.team.completions,
+            unlocks: user.team.unlocks,
             duelsInitiated: user.team.duelsInitiated,
             duelsDefended: user.team.duelsDefended,
             teamDuelQrToken,
@@ -153,7 +189,7 @@ export async function GET() {
           }
         : null,
       otherTeams: allTeams.filter((t) => t.id !== user.teamId),
-      quests,
+      quests: safeQuests,
       config,
     });
   } catch (err) {

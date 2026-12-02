@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import { QRCodeSVG } from "qrcode.react";
 import {
   Users,
   Trophy,
@@ -28,6 +29,7 @@ export default function GameMasterPCDashboard() {
   // Built-in .env Admin Login Gate state
   const [adminUsername, setAdminUsername] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
+  const [selectedCypherQuest, setSelectedCypherQuest] = useState<any>(null);
   const [authError, setAuthError] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
 
@@ -733,6 +735,13 @@ export default function GameMasterPCDashboard() {
 
                 <div className="flex items-center gap-2">
                   <button
+                    onClick={() => setSelectedCypherQuest(q)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold border border-border bg-background hover:bg-muted flex items-center gap-1"
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                    Paper QR
+                  </button>
+                  <button
                     onClick={() =>
                       adminAction({
                         action: "UPDATE_QUEST",
@@ -763,6 +772,75 @@ export default function GameMasterPCDashboard() {
               </div>
             ))}
           </div>
+
+          {selectedCypherQuest && (
+            <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="w-full max-w-md rounded-2xl bg-card border-2 border-primary p-6 space-y-4 shadow-xl">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                      Printable Paper Cypher QR
+                    </p>
+                    <h3 className="text-lg font-black mt-0.5">
+                      {selectedCypherQuest.title}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Reveals campus location:{" "}
+                      <span className="font-bold text-foreground">
+                        {selectedCypherQuest.standLocation || "N/A"}
+                      </span>
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setSelectedCypherQuest(null)}
+                    className="px-2.5 py-1 rounded-lg border border-border text-xs font-bold"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <div className="bg-white p-5 rounded-xl flex items-center justify-center border border-border">
+                  <QRCodeSVG
+                    value={selectedCypherQuest.cypherQrToken || ""}
+                    size={220}
+                    level="M"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold text-muted-foreground uppercase">
+                    Signed QR Payload
+                  </p>
+                  <code className="block w-full p-2.5 rounded-lg bg-background border border-border text-[10px] break-all">
+                    {selectedCypherQuest.cypherQrToken}
+                  </code>
+                </div>
+
+                <div className="flex gap-2 pt-1">
+                  <button
+                    onClick={() => window.print()}
+                    className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
+                  >
+                    Print QR
+                  </button>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard?.writeText(
+                        selectedCypherQuest.cypherQrToken || ""
+                      );
+                      setFeedback({
+                        type: "success",
+                        text: "Copied Cypher QR payload to clipboard.",
+                      });
+                    }}
+                    className="flex-1 py-2.5 rounded-xl border border-border bg-background text-xs font-bold"
+                  >
+                    Copy Code
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

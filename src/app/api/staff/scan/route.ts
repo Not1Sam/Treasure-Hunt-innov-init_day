@@ -220,7 +220,7 @@ export async function POST(req: Request) {
     // 4. STATION STAFF: VALIDATE MAIN TASK OR SIDE QUEST VIA PARTICIPANT QR
     // =========================================================================
     if (action === "VALIDATE_QUEST") {
-      const { qrToken, questId } = body;
+      const { qrToken, questId, customPoints } = body;
       if (!qrToken || !questId) {
         return NextResponse.json(
           { error: "Please select the Task/Stand and scan the participant's QR code." },
@@ -299,6 +299,14 @@ export async function POST(req: Request) {
         );
       }
 
+      const parsedPoints =
+        customPoints !== undefined &&
+        customPoints !== null &&
+        customPoints !== "" &&
+        !Number.isNaN(Number(customPoints))
+          ? Math.max(0, Math.min(1000, Math.round(Number(customPoints))))
+          : quest.basePoints;
+
       await prisma.$transaction([
         prisma.questCompletion.create({
           data: {
@@ -306,13 +314,13 @@ export async function POST(req: Request) {
             questId: quest.id,
             completedById: participant.id,
             validatedById: session.userId,
-            pointsAwarded: quest.basePoints,
+            pointsAwarded: parsedPoints,
           },
         }),
         prisma.team.update({
           where: { id: participant.team.id },
           data: {
-            points: { increment: quest.basePoints },
+            points: { increment: parsedPoints },
           },
         }),
         prisma.user.update({
@@ -329,7 +337,7 @@ export async function POST(req: Request) {
 
       return NextResponse.json({
         ok: true,
-        message: `Validated "${quest.title}" for Team "${participant.team.name}" (${participant.name})! +${quest.basePoints} pts!`,
+        message: `Validated "${quest.title}" for Team "${participant.team.name}" (${participant.name})! +${parsedPoints} pts!`,
         team: updatedTeam,
       });
     }

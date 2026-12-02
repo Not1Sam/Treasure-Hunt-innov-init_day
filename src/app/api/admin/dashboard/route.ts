@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "@/lib/auth";
+import { signQRToken } from "@/lib/qr-crypto";
 import type { Role, QuestType, TeamStatus } from "@prisma/client";
 
 export async function GET() {
@@ -57,10 +58,15 @@ export async function GET() {
       prisma.gameConfig.findUnique({ where: { id: "singleton" } }),
     ]);
 
+    const questsWithQr = quests.map((q) => ({
+      ...q,
+      cypherQrToken: signQRToken("CYPHER", q.id, q.qrSecret),
+    }));
+
     return NextResponse.json({
       teams,
       users,
-      quests,
+      quests: questsWithQr,
       duels,
       config,
     });
@@ -164,6 +170,10 @@ export async function POST(req: Request) {
             body.isRequired !== undefined
               ? Boolean(body.isRequired)
               : body.type !== "SIDE_QUEST",
+          requireCypherUnlock:
+            body.requireCypherUnlock !== undefined
+              ? Boolean(body.requireCypherUnlock)
+              : true,
           isActive: true,
           sortOrder: Number(body.sortOrder) || count + 1,
         },
@@ -193,6 +203,10 @@ export async function POST(req: Request) {
               : undefined,
           isRequired:
             body.isRequired !== undefined ? Boolean(body.isRequired) : undefined,
+          requireCypherUnlock:
+            body.requireCypherUnlock !== undefined
+              ? Boolean(body.requireCypherUnlock)
+              : undefined,
           isActive:
             body.isActive !== undefined ? Boolean(body.isActive) : undefined,
         },
