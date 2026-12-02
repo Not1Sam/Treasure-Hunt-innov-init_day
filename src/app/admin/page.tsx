@@ -828,10 +828,7 @@ export default function GameMasterPCDashboard() {
                       navigator.clipboard?.writeText(
                         selectedCypherQuest.cypherQrToken || ""
                       );
-                      setFeedback({
-                        type: "success",
-                        text: "Copied Cypher QR payload to clipboard.",
-                      });
+                      setStatusMsg("Copied Cypher QR payload to clipboard.");
                     }}
                     className="flex-1 py-2.5 rounded-xl border border-border bg-background text-xs font-bold"
                   >
