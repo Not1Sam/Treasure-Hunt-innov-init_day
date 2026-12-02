@@ -6,7 +6,13 @@ if (!rawQrSecret && process.env.NODE_ENV === "production") {
 }
 const QR_HMAC_SECRET = rawQrSecret || "dev_only_fallback_qr_secret";
 
-export type QRTokenType = "LOBBY" | "TASK" | "DUEL" | "FINAL" | "CYPHER";
+export type QRTokenType =
+  | "LOBBY"
+  | "TASK"
+  | "DUEL"
+  | "FINAL"
+  | "CYPHER"
+  | "TREASURE_STEP";
 
 export interface QRTokenPayload {
   v: 1;

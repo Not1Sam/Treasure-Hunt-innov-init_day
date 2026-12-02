@@ -56,6 +56,12 @@ export default function ParticipantPWA() {
   } | null>(null);
   const cypherScannerRef = useRef<any>(null);
 
+  // Final Treasure Chain IRL scanner state
+  const [treasureCameraActive, setTreasureCameraActive] = useState(false);
+  const [treasureTokenInput, setTreasureTokenInput] = useState("");
+  const [treasureAnswerInput, setTreasureAnswerInput] = useState("");
+  const treasureScannerRef = useRef<any>(null);
+
   const fetchState = useCallback(async () => {
     try {
       const res = await fetch("/api/me/state", { cache: "no-store" });
@@ -294,8 +300,83 @@ export default function ParticipantPWA() {
     };
   }, [cypherCameraActive, handleScanCypher]);
 
+  const handleScanTreasureStep = useCallback(
+    async (payload: { qrToken?: string; answer?: string }) => {
+      setErrorMsg("");
+      setInfoMsg("");
+      setSubmitting(true);
+      try {
+        const res = await fetch("/api/team/scan-treasure-step", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          triggerHaptic([50, 70, 90]);
+          setInfoMsg(data.message || "Clue unlocked!");
+          setTreasureTokenInput("");
+          setTreasureAnswerInput("");
+          await fetchState();
+        } else {
+          setErrorMsg(data.error || "Could not verify Treasure clue.");
+        }
+      } catch {
+        setErrorMsg("Network error while verifying Treasure clue.");
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [fetchState]
+  );
+
+  useEffect(() => {
+    if (!treasureCameraActive) {
+      if (treasureScannerRef.current) {
+        treasureScannerRef.current.stop().catch(() => {});
+        treasureScannerRef.current = null;
+      }
+      return;
+    }
+
+    let cancelled = false;
+    async function startTreasureScanner() {
+      try {
+        const { Html5Qrcode } = await import("html5-qrcode");
+        if (cancelled) return;
+        const qr = new Html5Qrcode("participant-treasure-reader");
+        treasureScannerRef.current = qr;
+        await qr.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          async (decodedText: string) => {
+            triggerHaptic([40, 60, 80]);
+            await qr.stop().catch(() => {});
+            treasureScannerRef.current = null;
+            setTreasureCameraActive(false);
+            await handleScanTreasureStep({ qrToken: decodedText });
+          },
+          () => {}
+        );
+      } catch {
+        setErrorMsg("Camera unavailable. Paste the IRL QR code below instead.");
+        setTreasureCameraActive(false);
+      }
+    }
+    startTreasureScanner();
+
+    return () => {
+      cancelled = true;
+      if (treasureScannerRef.current) {
+        treasureScannerRef.current.stop().catch(() => {});
+        treasureScannerRef.current = null;
+      }
+    };
+  }, [treasureCameraActive, handleScanTreasureStep]);
+
   const user = state?.user;
   const team = state?.team;
+  const treasureChain = state?.treasureChain;
   const otherTeams = state?.otherTeams || [];
   const quests = state?.quests || [];
   const config = state?.config || {};
@@ -843,6 +924,105 @@ export default function ParticipantPWA() {
                 {activeTab === "qr" && (
                   <div className="space-y-5 text-center">
                     {team.status === "READY_FINAL" &&
+                      treasureChain &&
+                      !treasureChain.completedAllSteps &&
+                      treasureChain.currentStep && (
+                        <div className="p-5 rounded-3xl bg-card border-2 border-primary text-left space-y-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-extrabold uppercase tracking-widest">
+                              <Sparkles className="w-3 h-3" /> Final Treasure
+                              Hunt • Clue {treasureChain.currentStepIndex + 1}/
+                              {treasureChain.totalSteps}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                triggerHaptic(15);
+                                setTreasureCameraActive(!treasureCameraActive);
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5"
+                            >
+                              <Camera className="w-3.5 h-3.5" />
+                              {treasureCameraActive ? "Stop" : "Scan IRL QR"}
+                            </button>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <h3 className="text-base font-black">
+                              {treasureChain.currentStep.title}
+                            </h3>
+                            <p className="text-sm font-semibold leading-relaxed p-3.5 rounded-2xl bg-background border border-border">
+                              {treasureChain.currentStep.riddleText}
+                            </p>
+                          </div>
+
+                          {treasureCameraActive && (
+                            <div className="rounded-xl overflow-hidden border border-border bg-background">
+                              <div
+                                id="participant-treasure-reader"
+                                className="w-full"
+                              />
+                            </div>
+                          )}
+
+                          {treasureChain.currentStep.hasAnswer && (
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                value={treasureAnswerInput}
+                                onChange={(e) =>
+                                  setTreasureAnswerInput(e.target.value)
+                                }
+                                placeholder="Enter cypher answer..."
+                                className="flex-1 px-3 py-2 rounded-xl border border-border bg-background text-xs outline-none focus:border-primary"
+                              />
+                              <button
+                                type="button"
+                                disabled={
+                                  submitting || !treasureAnswerInput.trim()
+                                }
+                                onClick={() =>
+                                  handleScanTreasureStep({
+                                    answer: treasureAnswerInput,
+                                  })
+                                }
+                                className="px-3 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50"
+                              >
+                                Submit
+                              </button>
+                            </div>
+                          )}
+
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={treasureTokenInput}
+                              onChange={(e) =>
+                                setTreasureTokenInput(e.target.value)
+                              }
+                              placeholder="Or paste IRL EMSI1... QR code"
+                              className="flex-1 px-3 py-2 rounded-xl border border-border bg-background text-xs outline-none focus:border-primary"
+                            />
+                            <button
+                              type="button"
+                              disabled={
+                                submitting || !treasureTokenInput.trim()
+                              }
+                              onClick={() =>
+                                handleScanTreasureStep({
+                                  qrToken: treasureTokenInput,
+                                })
+                              }
+                              className="px-3 py-2 rounded-xl border border-border bg-background text-xs font-bold disabled:opacity-50"
+                            >
+                              Verify
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                    {team.status === "READY_FINAL" &&
+                      (!treasureChain || treasureChain.completedAllSteps) &&
                       team.leaderId === user.id &&
                       team.teamLeaderFinalQrToken && (
                         <div className="p-5 rounded-3xl bg-primary text-primary-foreground space-y-4">
@@ -870,6 +1050,7 @@ export default function ParticipantPWA() {
                       )}
 
                     {team.status === "READY_FINAL" &&
+                      (!treasureChain || treasureChain.completedAllSteps) &&
                       team.leaderId !== user.id && (
                         <div className="p-4 rounded-2xl bg-card border-2 border-primary text-xs font-bold">
                           All required tasks complete! Go with your Team Leader (

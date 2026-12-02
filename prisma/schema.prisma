@@ -54,12 +54,13 @@ model User {
 }
 
 model Team {
-  id              String     @id @default(cuid())
-  name            String     @unique
-  status          TeamStatus @default(ASSEMBLING)
-  leaderId        String?    @unique
-  points          Int        @default(0)
-  qrSecret        String     @default(uuid())
+  id                String     @id @default(cuid())
+  name              String     @unique
+  status            TeamStatus @default(ASSEMBLING)
+  leaderId          String?    @unique
+  points            Int        @default(0)
+  treasureStepIndex Int        @default(0)
+  qrSecret          String     @default(uuid())
 
   members         User[]            @relation("TeamMembers")
   completions     QuestCompletion[]
@@ -76,6 +77,8 @@ model Quest {
   title               String
   description         String
   standLocation       String?
+  cypherText          String?
+  cypherAnswer        String?
   type                QuestType         @default(MAIN_TASK)
   basePoints          Int               @default(10)
   maxAssignees        Int               @default(2)
@@ -150,4 +153,16 @@ model GameConfig {
   duelDefenderWinMultiplier   Float   @default(2.0)
   duelRulesDescription        String  @default("Placeholder Challenge Rules: The initiating team must win the challenge to earn the reward. If they lose, they lose progression and the challenged team wins double progression.")
   finalTreasureClue           String  @default("Placeholder Final Treasure Location & Clue — Update this in the Admin Panel!")
+}
+
+model TreasureStep {
+  id              String   @id @default(cuid())
+  stepOrder       Int      @default(1)
+  title           String
+  riddleText      String
+  cypherAnswer    String?
+  irlLocationHint String?
+  qrSecret        String   @default(uuid())
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
 }

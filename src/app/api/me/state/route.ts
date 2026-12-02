@@ -86,7 +86,7 @@ export async function GET() {
       );
     }
 
-    const [quests, allTeams] = await Promise.all([
+    const [quests, allTeams, treasureSteps] = await Promise.all([
       prisma.quest.findMany({
         where: { isActive: true },
         orderBy: { sortOrder: "asc" },
@@ -102,6 +102,10 @@ export async function GET() {
           status: true,
         },
         orderBy: { points: "desc" },
+      }),
+      prisma.treasureStep.findMany({
+        where: { isActive: true },
+        orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
       }),
     ]);
 
@@ -159,6 +163,33 @@ export async function GET() {
       };
     });
 
+    const currentTreasureStep =
+      user.team &&
+      (user.team.status === "READY_FINAL" || user.team.status === "COMPLETED") &&
+      treasureSteps.length > 0 &&
+      user.team.treasureStepIndex < treasureSteps.length
+        ? treasureSteps[user.team.treasureStepIndex]
+        : null;
+
+    const treasureChain = user.team
+      ? {
+          totalSteps: treasureSteps.length,
+          currentStepIndex: user.team.treasureStepIndex,
+          completedAllSteps:
+            treasureSteps.length === 0 ||
+            user.team.treasureStepIndex >= treasureSteps.length,
+          currentStep: currentTreasureStep
+            ? {
+                id: currentTreasureStep.id,
+                stepOrder: currentTreasureStep.stepOrder,
+                title: currentTreasureStep.title,
+                riddleText: currentTreasureStep.riddleText,
+                hasAnswer: Boolean(currentTreasureStep.cypherAnswer),
+              }
+            : null,
+        }
+      : null;
+
     return NextResponse.json({
       authenticated: true,
       user: {
@@ -186,8 +217,10 @@ export async function GET() {
             duelsDefended: user.team.duelsDefended,
             teamDuelQrToken,
             teamLeaderFinalQrToken,
+            treasureStepIndex: user.team.treasureStepIndex,
           }
         : null,
+      treasureChain,
       otherTeams: allTeams.filter((t) => t.id !== user.teamId),
       quests: safeQuests,
       config,

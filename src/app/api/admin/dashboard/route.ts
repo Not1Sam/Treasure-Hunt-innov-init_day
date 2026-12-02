@@ -14,7 +14,8 @@ export async function GET() {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const [teams, users, quests, duels, config] = await Promise.all([
+    const [teams, users, quests, duels, config, treasureSteps] =
+      await Promise.all([
       prisma.team.findMany({
         include: {
           members: {
@@ -56,11 +57,19 @@ export async function GET() {
         take: 40,
       }),
       prisma.gameConfig.findUnique({ where: { id: "singleton" } }),
+      prisma.treasureStep.findMany({
+        orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
+      }),
     ]);
 
     const questsWithQr = quests.map((q) => ({
       ...q,
       cypherQrToken: signQRToken("CYPHER", q.id, q.qrSecret),
+    }));
+
+    const treasureStepsWithQr = treasureSteps.map((s) => ({
+      ...s,
+      treasureQrToken: signQRToken("TREASURE_STEP", s.id, s.qrSecret),
     }));
 
     return NextResponse.json({
@@ -69,6 +78,7 @@ export async function GET() {
       quests: questsWithQr,
       duels,
       config,
+      treasureSteps: treasureStepsWithQr,
     });
   } catch (err) {
     console.error("[Admin Dashboard GET Error]", err);
@@ -163,6 +173,10 @@ export async function POST(req: Request) {
           title: String(body.title || "Placeholder Task").trim(),
           description: String(body.description || "").trim(),
           standLocation: String(body.standLocation || "").trim(),
+          cypherText: body.cypherText ? String(body.cypherText).trim() : null,
+          cypherAnswer: body.cypherAnswer
+            ? String(body.cypherAnswer).trim()
+            : null,
           type: (body.type as QuestType) || "MAIN_TASK",
           basePoints: Number(body.basePoints) || 15,
           maxAssignees: Number(body.maxAssignees) || 2,
@@ -194,6 +208,14 @@ export async function POST(req: Request) {
             body.standLocation !== undefined
               ? String(body.standLocation).trim()
               : undefined,
+          cypherText:
+            body.cypherText !== undefined
+              ? String(body.cypherText).trim()
+              : undefined,
+          cypherAnswer:
+            body.cypherAnswer !== undefined
+              ? String(body.cypherAnswer).trim()
+              : undefined,
           type: body.type ? (body.type as QuestType) : undefined,
           basePoints:
             body.basePoints !== undefined ? Number(body.basePoints) : undefined,
@@ -217,6 +239,67 @@ export async function POST(req: Request) {
     if (action === "DELETE_QUEST") {
       await prisma.quest.delete({
         where: { id: body.questId },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    // -------------------------------------------------------------------------
+    // FINAL TREASURE HUNT CHAIN STEPS (RIDDLE -> IRL QR -> NEXT CLUE)
+    // -------------------------------------------------------------------------
+    if (action === "CREATE_TREASURE_STEP") {
+      const count = await prisma.treasureStep.count();
+      const step = await prisma.treasureStep.create({
+        data: {
+          stepOrder: Number(body.stepOrder) || count + 1,
+          title: String(body.title || `Clue #${count + 1}`).trim(),
+          riddleText: String(body.riddleText || "").trim(),
+          cypherAnswer: body.cypherAnswer
+            ? String(body.cypherAnswer).trim()
+            : null,
+          irlLocationHint: body.irlLocationHint
+            ? String(body.irlLocationHint).trim()
+            : null,
+          isActive: true,
+        },
+      });
+      return NextResponse.json({
+        ok: true,
+        step: {
+          ...step,
+          treasureQrToken: signQRToken("TREASURE_STEP", step.id, step.qrSecret),
+        },
+      });
+    }
+
+    if (action === "UPDATE_TREASURE_STEP") {
+      const step = await prisma.treasureStep.update({
+        where: { id: body.stepId },
+        data: {
+          stepOrder:
+            body.stepOrder !== undefined ? Number(body.stepOrder) : undefined,
+          title: body.title ? String(body.title).trim() : undefined,
+          riddleText:
+            body.riddleText !== undefined
+              ? String(body.riddleText).trim()
+              : undefined,
+          cypherAnswer:
+            body.cypherAnswer !== undefined
+              ? String(body.cypherAnswer).trim() || null
+              : undefined,
+          irlLocationHint:
+            body.irlLocationHint !== undefined
+              ? String(body.irlLocationHint).trim() || null
+              : undefined,
+          isActive:
+            body.isActive !== undefined ? Boolean(body.isActive) : undefined,
+        },
+      });
+      return NextResponse.json({ ok: true, step });
+    }
+
+    if (action === "DELETE_TREASURE_STEP") {
+      await prisma.treasureStep.delete({
+        where: { id: body.stepId },
       });
       return NextResponse.json({ ok: true });
     }

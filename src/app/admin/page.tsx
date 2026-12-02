@@ -18,7 +18,7 @@ import {
   LogOut,
 } from "lucide-react";
 
-type AdminTab = "TEAMS" | "QUESTS" | "DUELS_CONFIG" | "USERS";
+type AdminTab = "TEAMS" | "QUESTS" | "TREASURE" | "DUELS_CONFIG" | "USERS";
 
 export default function GameMasterPCDashboard() {
   const [data, setData] = useState<any>(null);
@@ -40,9 +40,19 @@ export default function GameMasterPCDashboard() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [standLocation, setStandLocation] = useState("");
+  const [cypherText, setCypherText] = useState("");
+  const [cypherAnswer, setCypherAnswer] = useState("");
   const [type, setType] = useState<"MAIN_TASK" | "SIDE_QUEST">("MAIN_TASK");
   const [basePoints, setBasePoints] = useState(15);
   const [maxAssignees, setMaxAssignees] = useState(2);
+
+  // Final Treasure Hunt Chain form
+  const [treasureTitle, setTreasureTitle] = useState("");
+  const [treasureRiddle, setTreasureRiddle] = useState("");
+  const [treasureAnswer, setTreasureAnswer] = useState("");
+  const [treasureLocationHint, setTreasureLocationHint] = useState("");
+  const [treasureOrder, setTreasureOrder] = useState(1);
+  const [selectedTreasureStep, setSelectedTreasureStep] = useState<any>(null);
 
   // Dynamic Event & Challenge Config form (100% Placeholder-driven)
   const [organizationName, setOrganizationName] = useState("");
@@ -174,15 +184,39 @@ export default function GameMasterPCDashboard() {
         title,
         description,
         standLocation,
+        cypherText,
+        cypherAnswer,
         type,
         basePoints,
         maxAssignees,
       },
-      "Activity added to hunt!"
+      "Activity added to hunt & Paper Cypher QR auto-generated!"
     );
     setTitle("");
     setDescription("");
     setStandLocation("");
+    setCypherText("");
+    setCypherAnswer("");
+  }
+
+  async function handleCreateTreasureStep(e: React.FormEvent) {
+    e.preventDefault();
+    await adminAction(
+      {
+        action: "CREATE_TREASURE_STEP",
+        stepOrder: treasureOrder,
+        title: treasureTitle,
+        riddleText: treasureRiddle,
+        cypherAnswer: treasureAnswer,
+        irlLocationHint: treasureLocationHint,
+      },
+      "Treasure Hunt clue added & IRL QR code auto-generated!"
+    );
+    setTreasureTitle("");
+    setTreasureRiddle("");
+    setTreasureAnswer("");
+    setTreasureLocationHint("");
+    setTreasureOrder((prev) => prev + 1);
   }
 
   async function handleSaveConfig(e: React.FormEvent) {
@@ -410,6 +444,16 @@ export default function GameMasterPCDashboard() {
           }`}
         >
           <Compass className="w-4 h-4" /> Main Tasks & Side Quests ({quests.length})
+        </button>
+        <button
+          onClick={() => setActiveTab("TREASURE")}
+          className={`px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 ${
+            activeTab === "TREASURE"
+              ? "bg-primary text-primary-foreground"
+              : "bg-card border border-border text-muted-foreground"
+          }`}
+        >
+          <QrCode className="w-4 h-4" /> Final Treasure Chain ({data?.treasureSteps?.length || 0})
         </button>
         <button
           onClick={() => setActiveTab("DUELS_CONFIG")}
@@ -692,6 +736,20 @@ export default function GameMasterPCDashboard() {
                 placeholder="Placeholder instructions for participants..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs mb-2"
+              />
+              <input
+                type="text"
+                placeholder="Optional Paper Cypher Prompt (for your reference)"
+                value={cypherText}
+                onChange={(e) => setCypherText(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs mb-2"
+              />
+              <input
+                type="text"
+                placeholder="Optional Cypher Answer"
+                value={cypherAnswer}
+                onChange={(e) => setCypherAnswer(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs"
               />
             </div>
@@ -829,6 +887,222 @@ export default function GameMasterPCDashboard() {
                         selectedCypherQuest.cypherQrToken || ""
                       );
                       setStatusMsg("Copied Cypher QR payload to clipboard.");
+                    }}
+                    className="flex-1 py-2.5 rounded-xl border border-border bg-background text-xs font-bold"
+                  >
+                    Copy Code
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* =====================================================================
+          TAB 2B: FINAL TREASURE HUNT CHAIN (RIDDLE -> IRL QR -> NEXT CLUE)
+         ===================================================================== */}
+      {activeTab === "TREASURE" && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form
+            onSubmit={handleCreateTreasureStep}
+            className="p-5 rounded-2xl bg-card border border-border space-y-4 h-fit"
+          >
+            <div>
+              <h3 className="text-sm font-extrabold">
+                Add Final Treasure Clue Step
+              </h3>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                When teams finish all previous objectives, they see Step 1&apos;s
+                sentence/riddle, go to that IRL place, and scan the auto-generated
+                QR code to unlock the next clue.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="text-xs font-bold text-muted-foreground">
+                  Step #
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={treasureOrder}
+                  onChange={(e) => setTreasureOrder(Number(e.target.value))}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="text-xs font-bold text-muted-foreground">
+                  Clue Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Clue 1: The Old Server Room"
+                  value={treasureTitle}
+                  onChange={(e) => setTreasureTitle(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-muted-foreground">
+                Sentence / Riddle Shown in App
+              </label>
+              <textarea
+                rows={3}
+                required
+                placeholder="Write the riddle or cypher sentence that leads them to the IRL place..."
+                value={treasureRiddle}
+                onChange={(e) => setTreasureRiddle(e.target.value)}
+                className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-muted-foreground">
+                IRL Location Note (Admin-only, where you hide the QR)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Under the stairs in Building B"
+                value={treasureLocationHint}
+                onChange={(e) => setTreasureLocationHint(e.target.value)}
+                className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs mb-2"
+              />
+              <label className="text-xs font-bold text-muted-foreground">
+                Optional Cypher Answer (if solvable by text too)
+              </label>
+              <input
+                type="text"
+                placeholder="Leave blank if IRL QR scan is required"
+                value={treasureAnswer}
+                onChange={(e) => setTreasureAnswer(e.target.value)}
+                className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-3 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold"
+            >
+              Add Clue & Auto-Generate QR
+            </button>
+          </form>
+
+          <div className="lg:col-span-2 space-y-3">
+            {(data?.treasureSteps || []).length === 0 && (
+              <div className="p-6 rounded-2xl bg-card border border-border text-xs text-muted-foreground">
+                No Final Treasure Hunt clues added yet. Add Step 1 on the left and its IRL QR code will be generated automatically.
+              </div>
+            )}
+
+            {(data?.treasureSteps || []).map((s: any) => (
+              <div
+                key={s.id}
+                className="p-4 rounded-2xl bg-card border border-border flex flex-wrap items-center justify-between gap-4"
+              >
+                <div className="space-y-1 max-w-xl">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-primary text-primary-foreground">
+                      Step {s.stepOrder}
+                    </span>
+                    {s.cypherAnswer && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-muted">
+                        Answer: {s.cypherAnswer}
+                      </span>
+                    )}
+                  </div>
+                  <h4 className="text-sm font-extrabold">{s.title}</h4>
+                  <p className="text-xs text-muted-foreground">{s.riddleText}</p>
+                  {s.irlLocationHint && (
+                    <div className="text-[11px] font-semibold text-muted-foreground">
+                      QR Hidden At: {s.irlLocationHint}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setSelectedTreasureStep(s)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold border border-border bg-background hover:bg-muted flex items-center gap-1"
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                    IRL QR
+                  </button>
+                  <button
+                    onClick={() =>
+                      adminAction(
+                        { action: "DELETE_TREASURE_STEP", stepId: s.id },
+                        `Deleted "${s.title}"`
+                      )
+                    }
+                    className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {selectedTreasureStep && (
+            <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="w-full max-w-md rounded-2xl bg-card border-2 border-primary p-6 space-y-4 shadow-xl">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                      Auto-Generated IRL Treasure QR (Step{" "}
+                      {selectedTreasureStep.stepOrder})
+                    </p>
+                    <h3 className="text-lg font-black mt-0.5">
+                      {selectedTreasureStep.title}
+                    </h3>
+                    {selectedTreasureStep.irlLocationHint && (
+                      <p className="text-xs text-muted-foreground">
+                        Stick at:{" "}
+                        <span className="font-bold text-foreground">
+                          {selectedTreasureStep.irlLocationHint}
+                        </span>
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => setSelectedTreasureStep(null)}
+                    className="px-2.5 py-1 rounded-lg border border-border text-xs font-bold"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <div className="bg-white p-5 rounded-xl flex items-center justify-center border border-border">
+                  <QRCodeSVG
+                    value={selectedTreasureStep.treasureQrToken || ""}
+                    size={220}
+                    level="M"
+                  />
+                </div>
+
+                <code className="block w-full p-2.5 rounded-lg bg-background border border-border text-[10px] break-all">
+                  {selectedTreasureStep.treasureQrToken}
+                </code>
+
+                <div className="flex gap-2 pt-1">
+                  <button
+                    onClick={() => window.print()}
+                    className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
+                  >
+                    Print QR
+                  </button>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard?.writeText(
+                        selectedTreasureStep.treasureQrToken || ""
+                      );
+                      setStatusMsg("Copied IRL Treasure QR payload to clipboard.");
                     }}
                     className="flex-1 py-2.5 rounded-xl border border-border bg-background text-xs font-bold"
                   >

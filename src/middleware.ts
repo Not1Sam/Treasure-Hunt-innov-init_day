@@ -13,6 +13,7 @@ const ALLOWED_API_ROUTES: Record<string, string[]> = {
   "/api/team/assign-quest": ["POST"],
   "/api/team/challenge": ["POST"],
   "/api/team/scan-cypher": ["POST"],
+  "/api/team/scan-treasure-step": ["POST"],
   "/api/staff/scan": ["POST"],
   "/api/admin/dashboard": ["GET", "POST"],
 };
