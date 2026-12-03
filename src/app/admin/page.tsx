@@ -1761,7 +1761,7 @@ export default function GameMasterPCDashboard() {
               </form>
               <div className="flex flex-wrap gap-1.5">
                 {(data?.ransomwareWords || []).map((w: any) =>
-                  editingRansomWord?.id === w.id ? (
+                  editingRansomWord && editingRansomWord.id === w.id ? (
                     <form
                       key={w.id}
                       onSubmit={async (e) => {
@@ -1785,10 +1785,9 @@ export default function GameMasterPCDashboard() {
                         required
                         value={editingRansomWord.word}
                         onChange={(e) =>
-                          setEditingRansomWord({
-                            ...editingRansomWord,
-                            word: e.target.value,
-                          })
+                          setEditingRansomWord((prev) =>
+                            prev ? { ...prev, word: e.target.value } : null
+                          )
                         }
                         className="flex-1 min-w-[110px] px-2.5 py-1 rounded-lg bg-card border border-border text-xs font-bold uppercase"
                       />
@@ -1796,10 +1795,9 @@ export default function GameMasterPCDashboard() {
                         type="text"
                         value={editingRansomWord.category}
                         onChange={(e) =>
-                          setEditingRansomWord({
-                            ...editingRansomWord,
-                            category: e.target.value,
-                          })
+                          setEditingRansomWord((prev) =>
+                            prev ? { ...prev, category: e.target.value } : null
+                          )
                         }
                         className="w-24 px-2.5 py-1 rounded-lg bg-card border border-border text-xs"
                       />
