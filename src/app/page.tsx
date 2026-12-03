@@ -469,7 +469,7 @@ export default function ParticipantPWA() {
   const sideQuests = quests.filter((q: any) => q.type === "SIDE_QUEST");
 
   return (
-    <div className="h-[100dvh] w-screen overflow-hidden flex flex-col bg-background text-foreground max-w-md mx-auto border-x border-border/40">
+    <div className="relative h-[100dvh] w-screen overflow-hidden flex flex-col bg-background text-foreground max-w-md mx-auto border-x border-border/40">
       {/* Top Native App Bar */}
       <header className="px-5 pt-4 pb-3 border-b border-border flex items-center justify-between bg-background/95 backdrop-blur">
         <div>
@@ -1415,41 +1415,43 @@ export default function ParticipantPWA() {
       </main>
 
       {/* Pop-up ATTACK Button when a rival team is selected */}
-      <AnimatePresence mode="wait">
-        {activeTab === "leaderboard" && selectedTargetTeam && !attackModalOpen && (
-          <motion.div
-            key={selectedTargetTeam.id}
-            initial={{ opacity: 0, y: 50, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 50, scale: 0.9 }}
-            transition={{ type: "spring", stiffness: 380, damping: 24 }}
-            className="fixed bottom-20 left-1/2 -translate-x-1/2 w-[calc(100%-2.5rem)] max-w-sm z-40"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic([30, 40, 30]);
-                setRansomTargetId(selectedTargetTeam.id);
-                setAttackModalOpen(true);
-              }}
-              className="w-full py-3.5 px-5 rounded-2xl bg-red-600 text-white border-2 border-red-300 shadow-xl flex items-center justify-center gap-2.5 text-sm font-black tracking-wide active:scale-[0.98]"
+      <div className="absolute bottom-20 inset-x-0 px-5 z-40 pointer-events-none">
+        <AnimatePresence mode="wait">
+          {activeTab === "leaderboard" && selectedTargetTeam && !attackModalOpen && (
+            <motion.div
+              key={selectedTargetTeam.id}
+              initial={{ opacity: 0, y: 50, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 50, scale: 0.9 }}
+              transition={{ type: "spring", stiffness: 380, damping: 24 }}
+              className="w-full pointer-events-auto"
+              onClick={(e) => e.stopPropagation()}
             >
-              <motion.span
-                animate={{
-                  y: [0, -4, 0, -3, 0],
-                  rotate: [-10, 10, -10, 8, 0],
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic([30, 40, 30]);
+                  setRansomTargetId(selectedTargetTeam.id);
+                  setAttackModalOpen(true);
                 }}
-                transition={{ repeat: Infinity, duration: 0.7 }}
-                className="inline-flex"
+                className="w-full py-3.5 px-5 rounded-2xl bg-red-600 text-white border-2 border-red-300 shadow-xl flex items-center justify-center gap-2.5 text-sm font-black tracking-wide active:scale-[0.98]"
               >
-                <Skull className="w-5 h-5" />
-              </motion.span>
-              <span>ATTACK {selectedTargetTeam.name.toUpperCase()}</span>
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                <motion.span
+                  animate={{
+                    y: [0, -4, 0, -3, 0],
+                    rotate: [-10, 10, -10, 8, 0],
+                  }}
+                  transition={{ repeat: Infinity, duration: 0.7 }}
+                  className="inline-flex"
+                >
+                  <Skull className="w-5 h-5" />
+                </motion.span>
+                <span>ATTACK {selectedTargetTeam.name.toUpperCase()}</span>
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* Verify Ransomware Attack Modal */}
       <AnimatePresence>
