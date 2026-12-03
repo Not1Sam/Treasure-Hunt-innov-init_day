@@ -325,6 +325,95 @@ export async function POST(req: Request) {
     }
 
     // =========================================================================
+    // 4B. STATION STAFF: VALIDATE TASK BY SELECTING TEAM DIRECTLY (NO QR)
+    // =========================================================================
+    if (action === "VALIDATE_QUEST_BY_TEAM") {
+      const { questId, teamId, customPoints } = body;
+      if (!questId || !teamId) {
+        return NextResponse.json(
+          { error: "Please select both a Task/Stand and a Team." },
+          { status: 400 }
+        );
+      }
+
+      const [team, quest] = await Promise.all([
+        prisma.team.findUnique({
+          where: { id: teamId },
+          include: { members: { select: { id: true } } },
+        }),
+        prisma.quest.findUnique({ where: { id: questId } }),
+      ]);
+
+      if (!team) {
+        return NextResponse.json({ error: "Team not found." }, { status: 404 });
+      }
+      if (!quest) {
+        return NextResponse.json({ error: "Task/Stand not found." }, { status: 404 });
+      }
+      if (team.status !== "ACTIVE" && team.status !== "READY_FINAL") {
+        return NextResponse.json(
+          {
+            error: `Team "${team.name}" is in ${team.status} phase (must finish leader vote first).`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const existingCompletion = await prisma.questCompletion.findUnique({
+        where: {
+          teamId_questId: { teamId: team.id, questId: quest.id },
+        },
+      });
+      if (existingCompletion) {
+        return NextResponse.json(
+          {
+            error: `Team "${team.name}" has ALREADY completed "${quest.title}"!`,
+          },
+          { status: 409 }
+        );
+      }
+
+      const parsedPoints =
+        customPoints !== undefined &&
+        customPoints !== null &&
+        customPoints !== "" &&
+        !Number.isNaN(Number(customPoints))
+          ? Math.max(0, Math.min(1000, Math.round(Number(customPoints))))
+          : quest.basePoints;
+
+      const completedById =
+        team.leaderId || team.members[0]?.id || session.userId;
+
+      await prisma.$transaction([
+        prisma.questCompletion.create({
+          data: {
+            teamId: team.id,
+            questId: quest.id,
+            completedById,
+            validatedById: session.userId,
+            pointsAwarded: parsedPoints,
+          },
+        }),
+        prisma.team.update({
+          where: { id: team.id },
+          data: { points: { increment: parsedPoints } },
+        }),
+      ]);
+
+      await evaluateTeamReadyForFinal(team.id);
+
+      const updatedTeam = await prisma.team.findUnique({
+        where: { id: team.id },
+      });
+
+      return NextResponse.json({
+        ok: true,
+        message: `Validated "${quest.title}" for Team "${team.name}"! +${parsedPoints} pts!`,
+        team: updatedTeam,
+      });
+    }
+
+    // =========================================================================
     // 5. STAFF / REFEREE: SCAN TEAM DUEL QR OR RESOLVE TEAM-VS-TEAM CHALLENGE
     // =========================================================================
     if (action === "SCAN_DUEL_TEAM_QR") {
