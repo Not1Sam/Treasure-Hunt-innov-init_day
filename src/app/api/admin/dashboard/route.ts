@@ -113,6 +113,27 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    if (action === "VERIFY_ALL_USERS") {
+      const result = await prisma.user.updateMany({
+        where: { isVerified: false },
+        data: { isVerified: true, verifyCode: null },
+      });
+      return NextResponse.json({ ok: true, count: result.count });
+    }
+
+    if (action === "TOGGLE_AUTO_VERIFY") {
+      const current = await prisma.gameConfig.findUnique({
+        where: { id: "singleton" },
+      });
+      const nextVal = !(current?.autoVerifyUsers ?? false);
+      await prisma.gameConfig.upsert({
+        where: { id: "singleton" },
+        update: { autoVerifyUsers: nextVal },
+        create: { id: "singleton", autoVerifyUsers: nextVal },
+      });
+      return NextResponse.json({ ok: true, autoVerifyUsers: nextVal });
+    }
+
     if (action === "SET_USER_ROLE") {
       await prisma.user.update({
         where: { id: body.userId },

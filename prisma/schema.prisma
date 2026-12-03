@@ -147,6 +147,7 @@ model GameConfig {
   eventSubtitle               String  @default("Placeholder Event Subtitle — Configure in Admin Panel")
   targetPointsForTreasure     Int     @default(40)
   requireAllMainTasks         Boolean @default(true)
+  autoVerifyUsers             Boolean @default(false)
   defaultDuelWager            Int     @default(3)
   duelChallengerWinMultiplier Float   @default(1.0)
   duelChallengerLossPenalty   Float   @default(1.0)

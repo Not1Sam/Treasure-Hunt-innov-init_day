@@ -1344,6 +1344,49 @@ export default function GameMasterPCDashboard() {
          ===================================================================== */}
       {activeTab === "USERS" && (
         <section className="space-y-3">
+          <div className="p-4 rounded-2xl border border-border bg-card flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-xs font-extrabold uppercase tracking-wider">
+                Email Verification Controls
+              </h3>
+              <p className="text-[11px] text-muted-foreground">
+                Verify all pending users in one click or auto-verify new @emsi-edu.ma signups if university email is slow.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() =>
+                  adminAction(
+                    { action: "TOGGLE_AUTO_VERIFY" },
+                    `Auto-Verify Signups ${
+                      data?.config?.autoVerifyUsers ? "DISABLED" : "ENABLED"
+                    }!`
+                  )
+                }
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border ${
+                  data?.config?.autoVerifyUsers
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-background text-foreground border-border"
+                }`}
+              >
+                Auto-Verify Signups:{" "}
+                {data?.config?.autoVerifyUsers ? "ON" : "OFF"}
+              </button>
+              <button
+                onClick={() =>
+                  adminAction(
+                    { action: "VERIFY_ALL_USERS" },
+                    "All pending users have been verified!"
+                  )
+                }
+                className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold flex items-center gap-1.5"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Verify All Pending
+              </button>
+            </div>
+          </div>
+
           <div className="rounded-2xl border border-border overflow-x-auto bg-card">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-border text-muted-foreground uppercase">

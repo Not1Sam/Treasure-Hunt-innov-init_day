@@ -54,6 +54,11 @@ export async function POST(req: Request) {
       );
     }
 
+    const config = await prisma.gameConfig.findUnique({
+      where: { id: "singleton" },
+    });
+    const autoVerify = Boolean(config?.autoVerifyUsers);
+
     const passwordHash = await bcrypt.hash(password, 10);
     const verifyCode = Math.floor(100000 + Math.random() * 900000).toString();
     const verifyExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
@@ -63,13 +68,15 @@ export async function POST(req: Request) {
         email,
         name,
         passwordHash,
-        isVerified: false,
-        verifyCode,
-        verifyExpiresAt,
+        isVerified: autoVerify,
+        verifyCode: autoVerify ? null : verifyCode,
+        verifyExpiresAt: autoVerify ? null : verifyExpiresAt,
       },
     });
 
-    await sendVerificationEmail(user.email, user.name, verifyCode);
+    if (!autoVerify) {
+      await sendVerificationEmail(user.email, user.name, verifyCode);
+    }
 
     const token = await createSessionToken({
       userId: user.id,
