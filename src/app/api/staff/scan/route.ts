@@ -62,15 +62,9 @@ export async function POST(req: Request) {
     const { action } = body;
 
     // =========================================================================
-    // 1. GAME MASTER: CREATE NEW TEAM (ASSEMBLING)
+    // 1. STAFF / GAME MASTER: CREATE NEW TEAM (ASSEMBLING)
     // =========================================================================
     if (action === "CREATE_TEAM") {
-      if (session.role !== "GAME_MASTER") {
-        return NextResponse.json(
-          { error: "Only the Game Master can create teams." },
-          { status: 403 }
-        );
-      }
       const teamName = (body.teamName || "").trim();
       if (!teamName || teamName.length < 2) {
         return NextResponse.json(
@@ -99,15 +93,9 @@ export async function POST(req: Request) {
     }
 
     // =========================================================================
-    // 2. GAME MASTER: SCAN PARTICIPANT LOBBY QR INTO TEAM
+    // 2. STAFF / GAME MASTER: SCAN PARTICIPANT LOBBY QR INTO TEAM
     // =========================================================================
     if (action === "SCAN_MEMBER_INTO_TEAM") {
-      if (session.role !== "GAME_MASTER") {
-        return NextResponse.json(
-          { error: "Only the Game Master can assign members to teams." },
-          { status: 403 }
-        );
-      }
       const { qrToken, teamId } = body;
       if (!qrToken || !teamId) {
         return NextResponse.json(
@@ -176,15 +164,9 @@ export async function POST(req: Request) {
     }
 
     // =========================================================================
-    // 3. GAME MASTER: LOCK TEAM & START IN-APP LEADER VOTE
+    // 3. STAFF / GAME MASTER: LOCK TEAM & START IN-APP LEADER VOTE
     // =========================================================================
     if (action === "LOCK_TEAM_START_VOTING") {
-      if (session.role !== "GAME_MASTER") {
-        return NextResponse.json(
-          { error: "Only the Game Master can lock a team." },
-          { status: 403 }
-        );
-      }
       const { teamId, teamName } = body;
       const team = await prisma.team.findUnique({
         where: { id: teamId },

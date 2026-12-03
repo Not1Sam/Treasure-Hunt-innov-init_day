@@ -334,6 +334,9 @@ export default function StaffScannerPage() {
                 ? `You're signed in as ${user.email} (participant). Sign in with a staff account to continue.`
                 : "Sign in with your Staff or Game Master account."}
             </p>
+            <p className="text-[10px] text-muted-foreground/70">
+              Game Master: use your Admin Panel account credentials.
+            </p>
           </div>
 
           {staffLoginError && (
@@ -428,23 +431,21 @@ export default function StaffScannerPage() {
           Stand Task
         </button>
 
-        {isGameMaster && (
-          <button
-            type="button"
-            onClick={() => {
-              setMode("TEAM_BUILD");
-              setFeedback(null);
-            }}
-            className={`py-2 px-1 rounded-xl text-[11px] font-bold flex flex-col items-center gap-1 transition ${
-              mode === "TEAM_BUILD"
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground"
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            Set Team
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => {
+            setMode("TEAM_BUILD");
+            setFeedback(null);
+          }}
+          className={`py-2 px-1 rounded-xl text-[11px] font-bold flex flex-col items-center gap-1 transition ${
+            mode === "TEAM_BUILD"
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground"
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          Set Team
+        </button>
 
         <button
           type="button"
@@ -462,23 +463,23 @@ export default function StaffScannerPage() {
           PvP Duel
         </button>
 
-        {isGameMaster && (
-          <button
-            type="button"
-            onClick={() => {
-              setMode("FINAL");
-              setFeedback(null);
-            }}
-            className={`py-2 px-1 rounded-xl text-[11px] font-bold flex flex-col items-center gap-1 transition ${
-              mode === "FINAL"
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground"
-            }`}
-          >
-            <Trophy className="w-4 h-4" />
-            Final QR
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => {
+            setMode("FINAL");
+            setFeedback(null);
+          }}
+          disabled={!isGameMaster}
+          title={isGameMaster ? undefined : "Game Master access required"}
+          className={`py-2 px-1 rounded-xl text-[11px] font-bold flex flex-col items-center gap-1 transition ${
+            mode === "FINAL"
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground"
+          } ${!isGameMaster ? "opacity-40 cursor-not-allowed" : ""}`}
+        >
+          <Trophy className="w-4 h-4" />
+          Final QR{!isGameMaster && " (GM)"}
+        </button>
       </div>
 
       {/* Main Content */}
@@ -540,8 +541,8 @@ export default function StaffScannerPage() {
           </div>
         )}
 
-        {/* MODE 2: GAME MASTER TEAM CREATION & MEMBER SCANNING */}
-        {mode === "TEAM_BUILD" && isGameMaster && (
+        {/* MODE 2: STAFF / GAME MASTER TEAM CREATION & MEMBER SCANNING */}
+        {mode === "TEAM_BUILD" && (
           <div className="space-y-4">
             <form
               onSubmit={handleCreateTeam}
