@@ -969,18 +969,13 @@ export default function ParticipantPWA() {
 
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <span>
-                      Main Tasks:{" "}
+                      Completed Stands:{" "}
                       {
                         team.completions.filter(
                           (c: any) => c.quest?.type === "MAIN_TASK"
                         ).length
                       }{" "}
-                      / {mainQuests.length} • Side Quests:{" "}
-                      {
-                        team.completions.filter(
-                          (c: any) => c.quest?.type === "SIDE_QUEST"
-                        ).length
-                      }
+                      / {mainQuests.length}
                     </span>
                     <span className="font-bold text-foreground">
                       {team.status === "READY_FINAL"
@@ -1237,14 +1232,14 @@ export default function ParticipantPWA() {
                     <div className="p-5 rounded-3xl bg-card border border-border space-y-3">
                       <div className="space-y-1">
                         <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-                          Station & Side Quest Pass
+                          Station &amp; Challenge Pass
                         </span>
                         <h3 className="text-lg font-extrabold">
                           My Activity QR Code
                         </h3>
                         <p className="text-xs text-muted-foreground">
-                          Show this to the Staff at your current Task Stand or
-                          Side Quest once you finish the challenge.
+                          Show this to the Staff at your current Stand or
+                          Challenge once you finish.
                         </p>
                       </div>
 
@@ -1276,68 +1271,6 @@ export default function ParticipantPWA() {
                         {errorMsg}
                       </div>
                     )}
-
-                    {/* Paper Cypher QR Scanner */}
-                    <div className="p-4 rounded-2xl border-2 border-primary bg-card space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <h3 className="text-sm font-extrabold flex items-center gap-1.5">
-                            <QrCode className="w-4 h-4" />
-                            Scan Paper Cypher QR
-                          </h3>
-                          <p className="text-[11px] text-muted-foreground">
-                            Cracked a paper cypher? Scan its QR code here to reveal where to go on campus.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            triggerHaptic(15);
-                            setCypherCameraActive(!cypherCameraActive);
-                          }}
-                          className="px-3 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 shrink-0"
-                        >
-                          <Camera className="w-3.5 h-3.5" />
-                          {cypherCameraActive ? "Stop" : "Scan"}
-                        </button>
-                      </div>
-
-                      {cypherCameraActive && (
-                        <div className="rounded-xl overflow-hidden border border-border bg-background">
-                          <div id="participant-cypher-reader" className="w-full" />
-                        </div>
-                      )}
-
-                      {unlockedBanner && (
-                        <div className="p-3 rounded-xl bg-primary text-primary-foreground space-y-1">
-                          <p className="text-[11px] font-extrabold uppercase tracking-wider">
-                            Campus Location Unlocked: {unlockedBanner.title}
-                          </p>
-                          <p className="text-sm font-black flex items-center gap-1.5">
-                            <MapPin className="w-4 h-4 shrink-0" />
-                            {unlockedBanner.standLocation}
-                          </p>
-                        </div>
-                      )}
-
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={cypherTokenInput}
-                          onChange={(e) => setCypherTokenInput(e.target.value)}
-                          placeholder="Or paste EMSI1... cypher code"
-                          className="flex-1 px-3 py-2 rounded-xl border border-border bg-background text-xs outline-none focus:border-primary"
-                        />
-                        <button
-                          type="button"
-                          disabled={submitting || !cypherTokenInput.trim()}
-                          onClick={() => handleScanCypher(cypherTokenInput)}
-                          className="px-3 py-2 rounded-xl border border-border bg-background text-xs font-bold disabled:opacity-50"
-                        >
-                          Unlock
-                        </button>
-                      </div>
-                    </div>
 
                     {/* Main Task Stands */}
                     <div className="space-y-3">
@@ -1389,15 +1322,10 @@ export default function ParticipantPWA() {
                               {quest.description}
                             </p>
 
-                            {quest.isUnlocked && quest.standLocation ? (
+                            {quest.standLocation && (
                               <div className="text-[11px] font-bold text-foreground flex items-center gap-1 bg-muted/60 px-2.5 py-1.5 rounded-lg">
                                 <MapPin className="w-3.5 h-3.5 shrink-0" />
                                 Campus Location: {quest.standLocation}
-                              </div>
-                            ) : (
-                              <div className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                                <Lock className="w-3.5 h-3.5 shrink-0" />
-                                Location locked — scan paper Cypher QR to reveal where to go
                               </div>
                             )}
 
@@ -1443,109 +1371,6 @@ export default function ParticipantPWA() {
                       })}
                     </div>
 
-                    {/* 1-2 Member Side Quests */}
-                    <div className="space-y-3 pt-2 border-t border-border">
-                      <div>
-                        <h3 className="text-base font-extrabold">
-                          Side Quests (1–2 Members Bonus Progression)
-                        </h3>
-                        <p className="text-xs text-muted-foreground">
-                          Send 1 or 2 members to complete a Side Quest and boost
-                          your team&apos;s progression!
-                        </p>
-                      </div>
-                      {sideQuests.map((quest: any) => {
-                        const completed = team.completions.some(
-                          (c: any) => c.questId === quest.id
-                        );
-                        const assignedMembers = team.members.filter(
-                          (m: any) => m.assignedQuestId === quest.id
-                        );
-                        const isAssignedToMe =
-                          user.assignedQuestId === quest.id;
-
-                        return (
-                          <div
-                            key={quest.id}
-                            className={`p-4 rounded-2xl border transition space-y-3 ${
-                              completed
-                                ? "bg-card/50 border-border opacity-75"
-                                : isAssignedToMe
-                                ? "bg-card border-2 border-primary"
-                                : "bg-card border-border"
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <span className="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-md bg-muted text-foreground">
-                                  Side Quest • Max {quest.maxAssignees} Members
-                                </span>
-                                <h4 className="font-extrabold text-sm mt-1.5">
-                                  {quest.title}
-                                </h4>
-                              </div>
-                              <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-primary text-primary-foreground shrink-0">
-                                +{quest.basePoints} PTS
-                              </span>
-                            </div>
-
-                            <p className="text-xs text-muted-foreground leading-relaxed">
-                              {quest.description}
-                            </p>
-
-                            {quest.isUnlocked && quest.standLocation ? (
-                              <div className="text-[11px] font-bold text-foreground flex items-center gap-1 bg-muted/60 px-2.5 py-1.5 rounded-lg">
-                                <MapPin className="w-3.5 h-3.5 shrink-0" />
-                                Campus Location: {quest.standLocation}
-                              </div>
-                            ) : (
-                              <div className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                                <Lock className="w-3.5 h-3.5 shrink-0" />
-                                Location locked — scan paper Cypher QR to reveal where to go
-                              </div>
-                            )}
-
-                            {assignedMembers.length > 0 && !completed && (
-                              <div className="flex flex-wrap gap-1.5 pt-1">
-                                {assignedMembers.map((m: any) => (
-                                  <span
-                                    key={m.id}
-                                    className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-background border border-border"
-                                  >
-                                    {m.name}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-
-                            {completed ? (
-                              <div className="py-2 px-3 rounded-xl bg-background border border-border text-xs font-extrabold flex items-center gap-1.5">
-                                <CheckCircle2 className="w-4 h-4" />
-                                Side Quest Completed!
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleAssignQuest(
-                                    isAssignedToMe ? null : quest.id
-                                  )
-                                }
-                                className={`w-full py-2.5 rounded-xl text-xs font-bold transition active:scale-[0.98] ${
-                                  isAssignedToMe
-                                    ? "bg-primary text-primary-foreground"
-                                    : "bg-background border border-border text-foreground"
-                                }`}
-                              >
-                                {isAssignedToMe
-                                  ? "Embarking on Side Quest (Tap to Leave)"
-                                  : "Join Side Quest"}
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
                   </div>
                 )}
 

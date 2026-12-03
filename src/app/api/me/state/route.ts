@@ -152,34 +152,19 @@ export async function GET() {
       }
     }
 
-    const unlockedSet = new Set(
-      (user.team?.unlocks || []).map((u) => u.questId)
-    );
-    const completedSet = new Set(
-      (user.team?.completions || []).map((c) => c.questId)
-    );
-    const isStaffOrGM = user.role === "STAFF" || user.role === "GAME_MASTER";
-
-    const safeQuests = quests.map((q) => {
-      const isUnlocked =
-        isStaffOrGM ||
-        !q.requireCypherUnlock ||
-        unlockedSet.has(q.id) ||
-        completedSet.has(q.id);
-      return {
-        id: q.id,
-        title: q.title,
-        description: q.description,
-        standLocation: isUnlocked ? q.standLocation : null,
-        type: q.type,
-        basePoints: q.basePoints,
-        maxAssignees: q.maxAssignees,
-        isRequired: q.isRequired,
-        requireCypherUnlock: q.requireCypherUnlock,
-        isUnlocked,
-        sortOrder: q.sortOrder,
-      };
-    });
+    const safeQuests = quests.map((q) => ({
+      id: q.id,
+      title: q.title,
+      description: q.description,
+      standLocation: q.standLocation,
+      type: q.type,
+      basePoints: q.basePoints,
+      maxAssignees: q.maxAssignees,
+      isRequired: q.isRequired,
+      requireCypherUnlock: false,
+      isUnlocked: true,
+      sortOrder: q.sortOrder,
+    }));
 
     const finalTreasureReleased = Boolean(
       (config as any)?.finalTreasureReleased
