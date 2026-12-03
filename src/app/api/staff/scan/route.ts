@@ -281,7 +281,7 @@ export async function POST(req: Request) {
         );
       }
 
-      const placementNum = Number(placement);
+      const placementNum = Number(body.placement);
       const placementPoints =
         placementNum === 1
           ? quest.basePoints
