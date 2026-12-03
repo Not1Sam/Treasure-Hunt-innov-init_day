@@ -281,13 +281,34 @@ export async function POST(req: Request) {
         );
       }
 
+      const placementNum = Number(placement);
+      const placementPoints =
+        placementNum === 1
+          ? quest.basePoints
+          : placementNum === 2
+          ? Math.max(1, Math.round(quest.basePoints * 0.7))
+          : placementNum === 3
+          ? Math.max(1, Math.round(quest.basePoints * 0.5))
+          : null;
+
       const parsedPoints =
-        customPoints !== undefined &&
-        customPoints !== null &&
-        customPoints !== "" &&
-        !Number.isNaN(Number(customPoints))
+        placementPoints !== null
+          ? placementPoints
+          : customPoints !== undefined &&
+            customPoints !== null &&
+            customPoints !== "" &&
+            !Number.isNaN(Number(customPoints))
           ? Math.max(0, Math.min(1000, Math.round(Number(customPoints))))
           : quest.basePoints;
+
+      const placementLabel =
+        placementNum === 1
+          ? " (1st Place)"
+          : placementNum === 2
+          ? " (2nd Place)"
+          : placementNum === 3
+          ? " (3rd Place)"
+          : "";
 
       await prisma.$transaction([
         prisma.questCompletion.create({
@@ -328,7 +349,7 @@ export async function POST(req: Request) {
     // 4B. STATION STAFF: VALIDATE TASK BY SELECTING TEAM DIRECTLY (NO QR)
     // =========================================================================
     if (action === "VALIDATE_QUEST_BY_TEAM") {
-      const { questId, teamId, customPoints } = body;
+      const { questId, teamId, placement, customPoints } = body;
       if (!questId || !teamId) {
         return NextResponse.json(
           { error: "Please select both a Task/Stand and a Team." },
@@ -373,13 +394,34 @@ export async function POST(req: Request) {
         );
       }
 
+      const placementNum = Number(placement);
+      const placementPoints =
+        placementNum === 1
+          ? quest.basePoints
+          : placementNum === 2
+          ? Math.max(1, Math.round(quest.basePoints * 0.7))
+          : placementNum === 3
+          ? Math.max(1, Math.round(quest.basePoints * 0.5))
+          : null;
+
       const parsedPoints =
-        customPoints !== undefined &&
-        customPoints !== null &&
-        customPoints !== "" &&
-        !Number.isNaN(Number(customPoints))
+        placementPoints !== null
+          ? placementPoints
+          : customPoints !== undefined &&
+            customPoints !== null &&
+            customPoints !== "" &&
+            !Number.isNaN(Number(customPoints))
           ? Math.max(0, Math.min(1000, Math.round(Number(customPoints))))
           : quest.basePoints;
+
+      const placementLabel =
+        placementNum === 1
+          ? " (1st Place)"
+          : placementNum === 2
+          ? " (2nd Place)"
+          : placementNum === 3
+          ? " (3rd Place)"
+          : "";
 
       const completedById =
         team.leaderId || team.members[0]?.id || session.userId;
@@ -408,7 +450,7 @@ export async function POST(req: Request) {
 
       return NextResponse.json({
         ok: true,
-        message: `Validated "${quest.title}" for Team "${team.name}"! +${parsedPoints} pts!`,
+        message: `Validated "${quest.title}" for Team "${team.name}"${placementLabel}! +${parsedPoints} pts!`,
         team: updatedTeam,
       });
     }

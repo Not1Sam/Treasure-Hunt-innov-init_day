@@ -608,26 +608,46 @@ export default function GameMasterPCDashboard() {
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <select
-                        value={t.status}
-                        onChange={(e) =>
-                          adminAction(
-                            {
-                              action: "UPDATE_TEAM",
-                              teamId: t.id,
-                              status: e.target.value,
-                            },
-                            `Updated ${t.name} status`
-                          )
-                        }
-                        className="text-[10px] font-extrabold uppercase tracking-widest px-2 py-1 rounded bg-background border border-border"
-                      >
-                        <option value="ASSEMBLING">ASSEMBLING</option>
-                        <option value="VOTING">VOTING</option>
-                        <option value="ACTIVE">ACTIVE</option>
-                        <option value="READY_FINAL">READY_FINAL</option>
-                        <option value="COMPLETED">COMPLETED</option>
-                      </select>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <select
+                          value={t.status}
+                          onChange={(e) =>
+                            adminAction(
+                              {
+                                action: "UPDATE_TEAM",
+                                teamId: t.id,
+                                status: e.target.value,
+                              },
+                              `Updated ${t.name} status`
+                            )
+                          }
+                          className="text-[10px] font-extrabold uppercase tracking-widest px-2 py-1 rounded bg-background border border-border"
+                        >
+                          <option value="ASSEMBLING">ASSEMBLING</option>
+                          <option value="VOTING">VOTING</option>
+                          <option value="ACTIVE">ACTIVE</option>
+                          <option value="READY_FINAL">READY_FINAL</option>
+                          <option value="COMPLETED">COMPLETED</option>
+                        </select>
+                        <select
+                          value={t.group || ""}
+                          onChange={(e) =>
+                            adminAction(
+                              {
+                                action: "UPDATE_TEAM",
+                                teamId: t.id,
+                                group: e.target.value || null,
+                              },
+                              `Updated ${t.name} group`
+                            )
+                          }
+                          className="text-[10px] font-extrabold uppercase tracking-widest px-2 py-1 rounded bg-background border border-border"
+                        >
+                          <option value="">No Group</option>
+                          <option value="GROUP_A">Group A</option>
+                          <option value="GROUP_B">Group B</option>
+                        </select>
+                      </div>
                       <h3 className="text-lg font-black mt-1.5">{t.name}</h3>
                     </div>
 

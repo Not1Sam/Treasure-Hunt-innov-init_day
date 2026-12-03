@@ -186,6 +186,12 @@ export async function POST(req: Request) {
         where: { id: body.teamId },
         data: {
           name: body.name ? String(body.name).trim() : undefined,
+          group:
+            body.group !== undefined
+              ? body.group
+                ? String(body.group).trim()
+                : null
+              : undefined,
           points:
             typeof body.points === "number"
               ? Math.max(0, body.points)

@@ -32,7 +32,10 @@ export default function StaffScannerPage() {
   // Stand Task (No-QR) state
   const [selectedQuestId, setSelectedQuestId] = useState("");
   const [selectedStandTeamId, setSelectedStandTeamId] = useState("");
-  const [customPoints, setCustomPoints] = useState<string>("");
+  const [standPlacement, setStandPlacement] = useState<1 | 2 | 3>(1);
+  const [standGroupFilter, setStandGroupFilter] = useState<
+    "ALL" | "GROUP_A" | "GROUP_B"
+  >("ALL");
 
   // Staff Login Gate state
   const [staffEmail, setStaffEmail] = useState("");
@@ -240,8 +243,7 @@ export default function StaffScannerPage() {
         action: "VALIDATE_QUEST_BY_TEAM",
         questId: selectedQuestId,
         teamId: selectedStandTeamId,
-        customPoints:
-          customPoints.trim() !== "" ? Number(customPoints) : undefined,
+        placement: standPlacement,
       }),
     });
     const data = await res.json();
@@ -447,7 +449,7 @@ export default function StaffScannerPage() {
                         onClick={() => {
                           triggerHaptic(10);
                           setSelectedQuestId(q.id);
-                          setCustomPoints(String(q.basePoints));
+                          setStandPlacement(1);
                           setSelectedStandTeamId("");
                           setFeedback(null);
                         }}
@@ -508,45 +510,121 @@ export default function StaffScannerPage() {
                 </div>
 
                 <div className="space-y-2 pt-2 border-t border-border">
-                  <label className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground block">
-                    1. Select Team
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                      1. Select Team
+                    </label>
+                    <div className="flex items-center gap-1">
+                      {(
+                        [
+                          { id: "ALL", label: "All" },
+                          { id: "GROUP_A", label: "Group A" },
+                          { id: "GROUP_B", label: "Group B" },
+                        ] as const
+                      ).map((g) => (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() => {
+                            setStandGroupFilter(g.id);
+                            setSelectedStandTeamId("");
+                          }}
+                          className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border transition ${
+                            standGroupFilter === g.id
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "bg-background text-muted-foreground border-border"
+                          }`}
+                        >
+                          {g.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <select
                     value={selectedStandTeamId}
                     onChange={(e) => setSelectedStandTeamId(e.target.value)}
                     className="w-full px-3.5 py-3 rounded-xl bg-background border border-border text-sm font-bold"
                   >
                     <option value="">-- Choose a Team --</option>
-                    {activeTeams.map((t: any) => {
-                      const alreadyDone = (t.completions || []).some(
-                        (c: any) => c.quest?.id === selectedQuest.id
-                      );
-                      return (
-                        <option
-                          key={t.id}
-                          value={t.id}
-                          disabled={alreadyDone}
-                        >
-                          {t.name} ({t.points} pts)
-                          {alreadyDone ? " — Already Completed" : ""}
-                        </option>
-                      );
-                    })}
+                    {activeTeams
+                      .filter(
+                        (t: any) =>
+                          standGroupFilter === "ALL" ||
+                          t.group === standGroupFilter
+                      )
+                      .map((t: any) => {
+                        const alreadyDone = (t.completions || []).some(
+                          (c: any) => c.quest?.id === selectedQuest.id
+                        );
+                        const groupTag =
+                          t.group === "GROUP_A"
+                            ? " [Group A]"
+                            : t.group === "GROUP_B"
+                            ? " [Group B]"
+                            : "";
+                        return (
+                          <option
+                            key={t.id}
+                            value={t.id}
+                            disabled={alreadyDone}
+                          >
+                            {t.name}
+                            {groupTag} ({t.points} pts)
+                            {alreadyDone ? " — Already Completed" : ""}
+                          </option>
+                        );
+                      })}
                   </select>
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground block">
-                    2. Points to Award
+                    2. Placement (1st / 2nd / 3rd)
                   </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={1000}
-                    value={customPoints}
-                    onChange={(e) => setCustomPoints(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm font-bold"
-                  />
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      {
+                        place: 1 as const,
+                        label: "1st Place",
+                        pts: selectedQuest.basePoints,
+                      },
+                      {
+                        place: 2 as const,
+                        label: "2nd Place",
+                        pts: Math.max(
+                          1,
+                          Math.round(selectedQuest.basePoints * 0.7)
+                        ),
+                      },
+                      {
+                        place: 3 as const,
+                        label: "3rd Place",
+                        pts: Math.max(
+                          1,
+                          Math.round(selectedQuest.basePoints * 0.5)
+                        ),
+                      },
+                    ].map((opt) => (
+                      <button
+                        key={opt.place}
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic(10);
+                          setStandPlacement(opt.place);
+                        }}
+                        className={`py-2.5 px-2 rounded-xl border text-center transition ${
+                          standPlacement === opt.place
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-background text-foreground border-border"
+                        }`}
+                      >
+                        <div className="text-xs font-extrabold">{opt.label}</div>
+                        <div className="text-[10px] font-bold opacity-80">
+                          +{opt.pts} pts
+                        </div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5 pt-1">
