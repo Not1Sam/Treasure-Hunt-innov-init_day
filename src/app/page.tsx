@@ -458,6 +458,13 @@ export default function ParticipantPWA() {
         </div>
 
         <div className="flex items-center gap-2">
+          <Link
+            href="/leaderboard"
+            aria-label="Live Scoreboard"
+            className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground active:scale-95 transition"
+          >
+            <Trophy className="w-4 h-4" />
+          </Link>
           {user && (user.role === "STAFF" || user.role === "GAME_MASTER") && (
             <Link
               href="/staff"
@@ -1876,8 +1883,8 @@ export default function ParticipantPWA() {
                   : "text-muted-foreground"
               }`}
             >
-              <Swords className="w-4 h-4" />
-              Challenges
+              <Trophy className="w-4 h-4" />
+              Scoreboard
             </button>
           </nav>
         )}
