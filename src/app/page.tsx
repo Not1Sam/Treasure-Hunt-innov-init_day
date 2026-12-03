@@ -418,9 +418,21 @@ export default function ParticipantPWA() {
 
   useEffect(() => {
     if (!activeRansomware) return;
+    triggerHaptic([300, 120, 300, 120, 500]);
     const t = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [activeRansomware]);
+    const vib = setInterval(() => {
+      triggerHaptic([250, 120, 250]);
+    }, 2500);
+    return () => {
+      clearInterval(t);
+      clearInterval(vib);
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        try {
+          navigator.vibrate(0);
+        } catch {}
+      }
+    };
+  }, [activeRansomware?.id]);
 
   async function handleRansomwareAction(payload: Record<string, any>) {
     setErrorMsg("");
@@ -469,9 +481,27 @@ export default function ParticipantPWA() {
   const sideQuests = quests.filter((q: any) => q.type === "SIDE_QUEST");
 
   return (
-    <div className="relative h-[100dvh] w-screen overflow-hidden flex flex-col bg-background text-foreground max-w-md mx-auto border-x border-border/40">
+    <div
+      className={`relative h-[100dvh] w-screen overflow-hidden flex flex-col text-foreground max-w-md mx-auto border-x transition-colors duration-300 ${
+        activeRansomware
+          ? "bg-red-950 border-red-500/70"
+          : "bg-background border-border/40"
+      }`}
+    >
+      {activeRansomware && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-red-600/20 animate-pulse z-0"
+        />
+      )}
       {/* Top Native App Bar */}
-      <header className="px-5 pt-4 pb-3 border-b border-border flex items-center justify-between bg-background/95 backdrop-blur">
+      <header
+        className={`relative z-10 px-5 pt-4 pb-3 border-b flex items-center justify-between backdrop-blur transition-colors duration-300 ${
+          activeRansomware
+            ? "bg-red-950/95 border-red-500/50"
+            : "bg-background/95 border-border"
+        }`}
+      >
         <div>
           <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
             <span>{config.organizationName || "Placeholder Organization"}</span>
@@ -1008,9 +1038,9 @@ export default function ParticipantPWA() {
 
                 {/* ACTIVE RANSOMWARE LOCK OVERLAY */}
                 {activeRansomware && (
-                  <div className="p-5 rounded-3xl border-2 border-foreground bg-card space-y-3 shadow-lg">
+                  <div className="relative z-10 p-5 rounded-3xl border-2 border-red-500 bg-red-900/60 space-y-3 shadow-xl shadow-red-600/30">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="px-2.5 py-1 rounded-full bg-primary text-primary-foreground text-[10px] font-black uppercase tracking-widest">
+                      <span className="px-2.5 py-1 rounded-full bg-red-600 text-white text-[10px] font-black uppercase tracking-widest animate-pulse">
                         Ransomware Lock • From {activeRansomware.attackerTeamName}
                       </span>
                       <span className="font-mono text-base font-black">
@@ -1567,7 +1597,13 @@ export default function ParticipantPWA() {
         user?.isVerified &&
         team &&
         (team.status === "ACTIVE" || team.status === "READY_FINAL") && (
-          <nav className="border-t border-border bg-background/95 backdrop-blur px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-3 gap-2">
+          <nav
+            className={`relative z-10 border-t backdrop-blur px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-3 gap-2 transition-colors duration-300 ${
+              activeRansomware
+                ? "border-red-500/50 bg-red-950/95"
+                : "border-border bg-background/95"
+            }`}
+          >
             <button
               type="button"
               onClick={() => {
