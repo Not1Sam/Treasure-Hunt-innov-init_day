@@ -289,7 +289,10 @@ export default function StaffScannerPage() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: staffEmail, password: staffPassword }),
+        body: JSON.stringify({
+          email: staffEmail.trim().toLowerCase(),
+          password: staffPassword,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -354,6 +357,9 @@ export default function StaffScannerPage() {
             type="email"
             required
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             placeholder="staff@example.com"
             value={staffEmail}
             onChange={(e) => setStaffEmail(e.target.value)}

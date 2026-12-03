@@ -115,7 +115,11 @@ export default function ParticipantPWA() {
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          password,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -579,6 +583,9 @@ export default function ParticipantPWA() {
                   <input
                     type="email"
                     required
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     placeholder="you@gmail.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
