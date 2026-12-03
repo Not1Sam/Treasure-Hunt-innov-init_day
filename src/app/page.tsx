@@ -92,9 +92,13 @@ export default function ParticipantPWA() {
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
+  }, [fetchState]);
+
+  useEffect(() => {
+    if (!state?.authenticated) return;
     const interval = setInterval(fetchState, 2500);
     return () => clearInterval(interval);
-  }, [fetchState]);
+  }, [fetchState, state?.authenticated]);
 
   useScreenWakeLock(Boolean(state?.authenticated && state?.user?.isVerified));
 
@@ -448,7 +452,7 @@ export default function ParticipantPWA() {
   const sideQuests = quests.filter((q: any) => q.type === "SIDE_QUEST");
 
   return (
-    <div className="h-[100dvh] w-screen overflow-hidden flex flex-col bg-background text-foreground select-none max-w-md mx-auto border-x border-border/40">
+    <div className="h-[100dvh] w-screen overflow-hidden flex flex-col bg-background text-foreground max-w-md mx-auto border-x border-border/40">
       {/* Top Native App Bar */}
       <header className="px-5 pt-4 pb-3 border-b border-border flex items-center justify-between bg-background/95 backdrop-blur">
         <div>

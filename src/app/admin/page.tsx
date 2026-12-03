@@ -123,9 +123,13 @@ export default function GameMasterPCDashboard() {
 
   useEffect(() => {
     fetchAll();
+  }, [fetchAll]);
+
+  useEffect(() => {
+    if (me?.user?.role !== "GAME_MASTER") return;
     const timer = setInterval(fetchAll, 5000);
     return () => clearInterval(timer);
-  }, [fetchAll]);
+  }, [fetchAll, me?.user?.role]);
 
   async function handleAdminLogin(e: React.FormEvent) {
     e.preventDefault();
