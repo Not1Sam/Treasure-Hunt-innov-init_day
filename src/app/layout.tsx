@@ -2,13 +2,17 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "EMSI Innovation Club — Treasure Hunt",
-  description: "Initiation Day Treasure Hunt Progressive Web App",
+  title: "RI Discovery Day — Treasure Hunt",
+  description: "EMSI Innovation Club — RI Discovery Day Treasure Hunt PWA",
   manifest: "/manifest.json",
+  icons: {
+    icon: "/icon-192.png",
+    apple: "/apple-touch-icon.png",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "EMSI Hunt",
+    title: "RI Hunt",
   },
 };
 

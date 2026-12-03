@@ -3,32 +3,31 @@
 @tailwind utilities;
 
 /* ==========================================================================
-   SYSTEM-AWARE LIGHT & DARK THEME PALETTE (Currently Clean Monochrome B&W)
-   When custom Light & Dark palettes are provided, update variables here!
+   SYSTEM-AWARE LIGHT & DARK THEME PALETTE (RI Discovery Day: Deep Navy & Lime)
    ========================================================================== */
 :root {
-  --bg: #ffffff;
-  --fg: #09090b;
-  --card: #f4f4f5;
-  --card-fg: #09090b;
-  --muted: #e4e4e7;
-  --muted-fg: #52525b;
-  --border: #d4d4d8;
-  --primary: #09090b;
-  --primary-fg: #ffffff;
+  --bg: #f6f9fc;
+  --fg: #041e30;
+  --card: #ffffff;
+  --card-fg: #041e30;
+  --muted: #e6eff5;
+  --muted-fg: #3b5970;
+  --border: #c5d6e3;
+  --primary: #041e30;
+  --primary-fg: #b7fa00;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #09090b;
-    --fg: #fafafa;
-    --card: #18181b;
-    --card-fg: #fafafa;
-    --muted: #27272a;
-    --muted-fg: #a1a1aa;
-    --border: #27272a;
-    --primary: #fafafa;
-    --primary-fg: #09090b;
+    --bg: #041e30;
+    --fg: #ffffff;
+    --card: #082a42;
+    --card-fg: #ffffff;
+    --muted: #0e3854;
+    --muted-fg: #94b2c7;
+    --border: #144363;
+    --primary: #b7fa00;
+    --primary-fg: #041e30;
   }
 }
 
