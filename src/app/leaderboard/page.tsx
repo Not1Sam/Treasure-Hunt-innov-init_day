@@ -1,26 +1,50 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
-import { Trophy, ShieldAlert, Radio, RefreshCw } from "lucide-react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Trophy, ShieldAlert, Radio, Sparkles } from "lucide-react";
 
 export default function LiveProjectorLeaderboard() {
   const [data, setData] = useState<any>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [deltas, setDeltas] = useState<Record<string, number>>({});
+  const prevPointsRef = useRef<Record<string, number>>({});
 
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/leaderboard", { cache: "no-store" });
-      if (res.ok) {
-        setData(await res.json());
+      if (!res.ok) return;
+      const json = await res.json();
+
+      const nextDeltas: Record<string, number> = {};
+      const nextPoints: Record<string, number> = {};
+      for (const t of json.teams || []) {
+        nextPoints[t.id] = t.points;
+        const prev = prevPointsRef.current[t.id];
+        if (prev !== undefined && prev !== t.points) {
+          nextDeltas[t.id] = t.points - prev;
+        }
       }
+      prevPointsRef.current = nextPoints;
+
+      if (Object.keys(nextDeltas).length > 0) {
+        setDeltas(nextDeltas);
+        setTimeout(() => setDeltas({}), 2500);
+      }
+      setData(json);
     } catch {
-      // ignore
+      // ignore transient network errors
     }
   }, []);
 
   useEffect(() => {
     load();
-    const id = setInterval(load, 3000);
-    return () => clearInterval(id);
+    const pollId = setInterval(load, 2000);
+    const tickId = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => {
+      clearInterval(pollId);
+      clearInterval(tickId);
+    };
   }, [load]);
 
   const teams = data?.teams || [];
@@ -31,7 +55,8 @@ export default function LiveProjectorLeaderboard() {
     <div className="min-h-screen bg-background text-foreground p-6 md:p-10 space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
         <div>
-          <p className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground">
+          <p className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+            <span className="inline-block w-2 h-2 rounded-full bg-primary animate-ping" />
             {config.organizationName || "EMSI Innovation Club"} • Live Scoreboard
           </p>
           <h1 className="text-3xl md:text-4xl font-black tracking-tight flex items-center gap-3 mt-1">
@@ -40,103 +65,151 @@ export default function LiveProjectorLeaderboard() {
           </h1>
         </div>
         <div className="flex items-center gap-3">
-          <span className="px-3 py-1.5 rounded-full border border-border bg-card text-xs font-extrabold uppercase tracking-wider">
-            Final Clue:{" "}
-            {config.finalTreasureReleased ? "RELEASED" : "LOCKED"}
+          <span className="px-3.5 py-1.5 rounded-full border border-border bg-card text-xs font-extrabold uppercase tracking-wider">
+            Final Clue: {config.finalTreasureReleased ? "RELEASED" : "LOCKED"}
           </span>
-          <button
-            onClick={load}
-            className="p-2.5 rounded-xl border border-border bg-card hover:bg-muted"
-            title="Refresh"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
         </div>
       </header>
 
-      {config.broadcastMessage && (
-        <div className="p-4 rounded-2xl bg-primary text-primary-foreground flex items-center gap-3 animate-pulse">
-          <Radio className="w-5 h-5 shrink-0" />
-          <p className="text-base md:text-lg font-black">
-            {config.broadcastMessage}
-          </p>
-        </div>
-      )}
+      <AnimatePresence>
+        {config.broadcastMessage && (
+          <motion.div
+            key={config.broadcastMessage}
+            initial={{ opacity: 0, y: -12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -12 }}
+            className="p-4 rounded-2xl bg-primary text-primary-foreground flex items-center gap-3"
+          >
+            <Radio className="w-5 h-5 shrink-0 animate-pulse" />
+            <p className="text-base md:text-lg font-black">
+              {config.broadcastMessage}
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {attacks.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {attacks.map((a: any) => {
-            const secs = Math.max(
-              0,
-              Math.floor((new Date(a.expiresAt).getTime() - Date.now()) / 1000)
-            );
-            const mins = Math.floor(secs / 60);
-            const rem = secs % 60;
-            return (
-              <div
-                key={a.id}
-                className="p-4 rounded-2xl border-2 border-primary bg-card flex items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3">
-                  <ShieldAlert className="w-5 h-5 shrink-0" />
-                  <div>
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
-                      Active Ransomware Attack ({a.cypherType})
-                    </p>
-                    <p className="text-sm font-black">
-                      {a.attackerTeam?.name} &rarr; {a.targetTeam?.name}
-                    </p>
-                  </div>
-                </div>
-                <span className="font-mono text-lg font-black">
-                  {mins}:{String(rem).padStart(2, "0")}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="rounded-3xl border border-border bg-card overflow-hidden">
-        <table className="w-full text-left">
-          <thead className="border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
-            <tr>
-              <th className="p-4 w-20">Rank</th>
-              <th className="p-4">Team</th>
-              <th className="p-4">Status</th>
-              <th className="p-4 text-right">Points</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {teams.length === 0 && (
-              <tr>
-                <td
-                  colSpan={4}
-                  className="p-8 text-center text-sm text-muted-foreground"
+      <AnimatePresence>
+        {attacks.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="grid grid-cols-1 md:grid-cols-2 gap-3"
+          >
+            {attacks.map((a: any) => {
+              const secs = Math.max(
+                0,
+                Math.floor((new Date(a.expiresAt).getTime() - nowMs) / 1000)
+              );
+              const mins = Math.floor(secs / 60);
+              const rem = secs % 60;
+              return (
+                <motion.div
+                  key={a.id}
+                  layout
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  className="p-4 rounded-2xl border-2 border-primary bg-card flex items-center justify-between gap-3"
                 >
-                  Waiting for teams to start the hunt...
-                </td>
-              </tr>
-            )}
-            {teams.map((t: any, idx: number) => (
-              <tr
-                key={t.id}
-                className={idx === 0 ? "bg-muted/40 font-black" : ""}
-              >
-                <td className="p-4 text-xl font-black">#{idx + 1}</td>
-                <td className="p-4 text-lg font-extrabold">{t.name}</td>
-                <td className="p-4">
-                  <span className="text-xs font-bold uppercase px-2.5 py-1 rounded-full border border-border bg-background">
-                    {t.status}
+                  <div className="flex items-center gap-3">
+                    <ShieldAlert className="w-5 h-5 shrink-0 animate-pulse" />
+                    <div>
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+                        Active Ransomware Attack ({a.cypherType})
+                      </p>
+                      <p className="text-sm font-black">
+                        {a.attackerTeam?.name} &rarr; {a.targetTeam?.name}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="font-mono text-xl font-black tabular-nums">
+                    {mins}:{String(rem).padStart(2, "0")}
                   </span>
-                </td>
-                <td className="p-4 text-right text-2xl font-black">
-                  {t.points} pts
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                </motion.div>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="rounded-3xl border border-border bg-card overflow-hidden p-3 space-y-2">
+        <div className="grid grid-cols-12 px-4 py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground border-b border-border">
+          <div className="col-span-2">Rank</div>
+          <div className="col-span-5">Team</div>
+          <div className="col-span-2">Status</div>
+          <div className="col-span-3 text-right">Points</div>
+        </div>
+
+        {teams.length === 0 ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">
+            Waiting for teams to start the hunt...
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <AnimatePresence>
+              {teams.map((t: any, idx: number) => {
+                const delta = deltas[t.id];
+                const isFirst = idx === 0;
+                return (
+                  <motion.div
+                    key={t.id}
+                    layout
+                    transition={{ type: "spring", stiffness: 320, damping: 28 }}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -12 }}
+                    className={`grid grid-cols-12 items-center px-4 py-4 rounded-2xl border ${
+                      isFirst
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-background text-foreground border-border"
+                    }`}
+                  >
+                    <div className="col-span-2 text-2xl font-black flex items-center gap-1.5">
+                      #{idx + 1}
+                      {isFirst && <Sparkles className="w-4 h-4" />}
+                    </div>
+                    <div className="col-span-5 text-lg font-extrabold truncate pr-2">
+                      {t.name}
+                    </div>
+                    <div className="col-span-2">
+                      <span
+                        className={`text-[11px] font-bold uppercase px-2.5 py-1 rounded-full border ${
+                          isFirst
+                            ? "border-primary-foreground/30 bg-primary-foreground/10"
+                            : "border-border bg-card"
+                        }`}
+                      >
+                        {t.status}
+                      </span>
+                    </div>
+                    <div className="col-span-3 text-right flex items-center justify-end gap-2">
+                      <AnimatePresence>
+                        {delta !== undefined && (
+                          <motion.span
+                            initial={{ opacity: 0, y: 8, scale: 0.8 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: -8 }}
+                            className={`text-xs font-black px-2 py-0.5 rounded-full ${
+                              isFirst
+                                ? "bg-primary-foreground text-primary"
+                                : "bg-primary text-primary-foreground"
+                            }`}
+                          >
+                            {delta > 0 ? `+${delta}` : delta}
+                          </motion.span>
+                        )}
+                      </AnimatePresence>
+                      <span className="text-2xl font-black tabular-nums">
+                        {t.points} pts
+                      </span>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </div>
+        )}
       </div>
     </div>
   );
