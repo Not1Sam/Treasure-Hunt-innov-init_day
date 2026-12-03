@@ -92,8 +92,8 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 3. Protect /staff route (requires STAFF or GAME_MASTER session, else redirect to /)
-  if (pathname.startsWith("/staff")) {
+  // 3. Protect /staff route (requires STAFF or GAME_MASTER session, else redirect to / — except on staff subdomain where /staff renders its own gate)
+  if (pathname.startsWith("/staff") && host !== "skidblatnir.bungus.fyi") {
     const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
     const session = token ? await verifySessionToken(token) : null;
     if (
