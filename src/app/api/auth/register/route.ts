@@ -24,11 +24,12 @@ export async function POST(req: Request) {
     }
 
     if (!isValidEmsiEmail(email)) {
-      const domain = process.env.ALLOWED_EMAIL_DOMAIN || "emsi-edu.ma";
-      return NextResponse.json(
-        { error: `Please use your school email ending with @${domain}` },
-        { status: 400 }
-      );
+      const domain = (process.env.ALLOWED_EMAIL_DOMAIN || "*").trim();
+      const msg =
+        !domain || domain === "*" || domain === "any"
+          ? "Please enter a valid email address (e.g. your Gmail)."
+          : `Please use an allowed email ending with @${domain}`;
+      return NextResponse.json({ error: msg }, { status: 400 });
     }
 
     if (!password || password.length < 6) {

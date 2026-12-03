@@ -515,12 +515,12 @@ export default function ParticipantPWA() {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    School Email
+                    Email Address
                   </label>
                   <input
                     type="email"
                     required
-                    placeholder="student@emsi-edu.ma"
+                    placeholder="you@gmail.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full px-4 py-3.5 rounded-xl bg-card border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
