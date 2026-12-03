@@ -40,6 +40,7 @@ export default function StaffScannerPage() {
 
   // Camera & manual token state
   const [customPoints, setCustomPoints] = useState<string>("");
+  const [adjustTeamId, setAdjustTeamId] = useState<string>("");
   const [staffEmail, setStaffEmail] = useState("");
   const [staffPassword, setStaffPassword] = useState("");
   const [staffLoginError, setStaffLoginError] = useState("");
@@ -538,6 +539,59 @@ export default function StaffScannerPage() {
               Scan a participant&apos;s QR code below once they complete this
               challenge to assign points to their team.
             </p>
+
+            <div className="pt-3 border-t border-border space-y-2">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
+                Quick Hint Penalty / Bonus Adjustment
+              </label>
+              <select
+                value={adjustTeamId}
+                onChange={(e) => setAdjustTeamId(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
+              >
+                <option value="">Select Team for Penalty / Bonus...</option>
+                {teams.map((t: any) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.points} pts)
+                  </option>
+                ))}
+              </select>
+              <div className="grid grid-cols-4 gap-1.5">
+                {[
+                  { delta: -2, label: "-2 Hint" },
+                  { delta: -5, label: "-5 Hint" },
+                  { delta: 5, label: "+5 Bonus" },
+                  { delta: 10, label: "+10 Bonus" },
+                ].map((btn) => (
+                  <button
+                    key={btn.delta}
+                    type="button"
+                    disabled={!adjustTeamId}
+                    onClick={async () => {
+                      const res = await fetch("/api/staff/scan", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          action: "ADJUST_TEAM_POINTS",
+                          teamId: adjustTeamId,
+                          delta: btn.delta,
+                          reason: btn.label,
+                        }),
+                      });
+                      const data = await res.json();
+                      setFeedback({
+                        type: res.ok ? "success" : "error",
+                        text: data.message || data.error || "Done",
+                      });
+                      if (res.ok) await loadData();
+                    }}
+                    className="py-2 rounded-xl border border-border bg-background text-[11px] font-extrabold disabled:opacity-40"
+                  >
+                    {btn.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 

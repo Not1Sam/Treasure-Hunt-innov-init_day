@@ -14,8 +14,16 @@ export async function GET() {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const [teams, users, quests, duels, config, treasureSteps] =
-      await Promise.all([
+    const [
+      teams,
+      users,
+      quests,
+      duels,
+      config,
+      treasureSteps,
+      ransomwareWords,
+      ransomwareAttacks,
+    ] = await Promise.all([
       prisma.team.findMany({
         include: {
           members: {
@@ -60,6 +68,17 @@ export async function GET() {
       prisma.treasureStep.findMany({
         orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
       }),
+      prisma.ransomwareWord.findMany({
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.ransomwareAttack.findMany({
+        include: {
+          attackerTeam: { select: { id: true, name: true } },
+          targetTeam: { select: { id: true, name: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 40,
+      }),
     ]);
 
     const questsWithQr = quests.map((q) => ({
@@ -79,6 +98,8 @@ export async function GET() {
       duels,
       config,
       treasureSteps: treasureStepsWithQr,
+      ransomwareWords,
+      ransomwareAttacks,
     });
   } catch (err) {
     console.error("[Admin Dashboard GET Error]", err);
@@ -323,6 +344,64 @@ export async function POST(req: Request) {
         where: { id: body.stepId },
       });
       return NextResponse.json({ ok: true });
+    }
+
+    // -------------------------------------------------------------------------
+    // RANSOMWARE CLUB WORD POOL & LIVE CONTROLS
+    // -------------------------------------------------------------------------
+    if (action === "CREATE_RANSOMWARE_WORD") {
+      const word = String(body.word || "").trim().toUpperCase();
+      if (!word || word.length < 3 || !/^[A-Z0-9 ]+$/.test(word)) {
+        return NextResponse.json(
+          { error: "Word must be at least 3 characters (letters, numbers, spaces)." },
+          { status: 400 }
+        );
+      }
+      const created = await prisma.ransomwareWord.create({
+        data: {
+          word,
+          category: String(body.category || "Club").trim() || "Club",
+        },
+      });
+      return NextResponse.json({ ok: true, word: created });
+    }
+
+    if (action === "DELETE_RANSOMWARE_WORD") {
+      await prisma.ransomwareWord.delete({
+        where: { id: body.wordId },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "CANCEL_RANSOMWARE") {
+      await prisma.ransomwareAttack.update({
+        where: { id: body.attackId },
+        data: { status: "CANCELLED", resolvedAt: new Date() },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "TOGGLE_FINAL_RELEASE") {
+      const current = await prisma.gameConfig.findUnique({
+        where: { id: "singleton" },
+      });
+      const nextVal = !(current?.finalTreasureReleased ?? false);
+      await prisma.gameConfig.upsert({
+        where: { id: "singleton" },
+        update: { finalTreasureReleased: nextVal },
+        create: { id: "singleton", finalTreasureReleased: nextVal },
+      });
+      return NextResponse.json({ ok: true, finalTreasureReleased: nextVal });
+    }
+
+    if (action === "SET_BROADCAST") {
+      const msg = String(body.broadcastMessage || "").trim() || null;
+      await prisma.gameConfig.upsert({
+        where: { id: "singleton" },
+        update: { broadcastMessage: msg },
+        create: { id: "singleton", broadcastMessage: msg },
+      });
+      return NextResponse.json({ ok: true, broadcastMessage: msg });
     }
 
     // -------------------------------------------------------------------------

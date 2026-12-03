@@ -34,6 +34,19 @@ export async function POST(req: Request) {
       );
     }
 
+    const config = await prisma.gameConfig.findUnique({
+      where: { id: "singleton" },
+    });
+    if (!config?.finalTreasureReleased) {
+      return NextResponse.json(
+        {
+          error:
+            "Final Treasure Hunt clues have not been released by the Game Master yet.",
+        },
+        { status: 403 }
+      );
+    }
+
     const steps = await prisma.treasureStep.findMany({
       where: { isActive: true },
       orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],

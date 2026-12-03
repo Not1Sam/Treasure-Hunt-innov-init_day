@@ -60,13 +60,16 @@ model Team {
   leaderId          String?    @unique
   points            Int        @default(0)
   treasureStepIndex Int        @default(0)
+  ransomwareCharges Int        @default(2)
   qrSecret          String     @default(uuid())
 
-  members         User[]            @relation("TeamMembers")
-  completions     QuestCompletion[]
-  unlocks         QuestUnlock[]
-  duelsInitiated  TeamDuel[]        @relation("ChallengerTeam")
-  duelsDefended   TeamDuel[]        @relation("DefenderTeam")
+  members            User[]             @relation("TeamMembers")
+  completions        QuestCompletion[]
+  unlocks            QuestUnlock[]
+  duelsInitiated     TeamDuel[]         @relation("ChallengerTeam")
+  duelsDefended      TeamDuel[]         @relation("DefenderTeam")
+  attacksSent        RansomwareAttack[] @relation("AttackerTeam")
+  attacksReceived    RansomwareAttack[] @relation("TargetTeam")
 
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
@@ -148,6 +151,12 @@ model GameConfig {
   targetPointsForTreasure     Int     @default(40)
   requireAllMainTasks         Boolean @default(true)
   autoVerifyUsers             Boolean @default(false)
+  finalTreasureReleased       Boolean @default(false)
+  broadcastMessage            String?
+  ransomwareDurationSec       Int     @default(300)
+  ransomwareClueCost          Int     @default(4)
+  ransomwareSuccessDrain      Int     @default(10)
+  ransomwareFailPenalty       Int     @default(8)
   defaultDuelWager            Int     @default(3)
   duelChallengerWinMultiplier Float   @default(1.0)
   duelChallengerLossPenalty   Float   @default(1.0)
@@ -166,4 +175,37 @@ model TreasureStep {
   qrSecret        String   @default(uuid())
   isActive        Boolean  @default(true)
   createdAt       DateTime @default(now())
+}
+
+model RansomwareWord {
+  id        String   @id @default(cuid())
+  word      String   @unique
+  category  String   @default("Club")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+enum RansomwareStatus {
+  ACTIVE
+  DEFENDED
+  DRAINED
+  CANCELLED
+}
+
+model RansomwareAttack {
+  id             String           @id @default(cuid())
+  attackerTeamId String
+  targetTeamId   String
+  cypherType     String           // CAESAR | REVERSE | A1Z26
+  cypherHint     String
+  plainWord      String
+  encryptedText  String
+  cluesUsed      Int              @default(0)
+  status         RansomwareStatus @default(ACTIVE)
+  expiresAt      DateTime
+  resolvedAt     DateTime?
+  createdAt      DateTime         @default(now())
+
+  attackerTeam   Team             @relation("AttackerTeam", fields: [attackerTeamId], references: [id], onDelete: Cascade)
+  targetTeam     Team             @relation("TargetTeam", fields: [targetTeamId], references: [id], onDelete: Cascade)
 }

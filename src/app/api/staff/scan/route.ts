@@ -545,6 +545,31 @@ export async function POST(req: Request) {
       });
     }
 
+    // =========================================================================
+    // 7. STAFF: QUICK BONUS OR HINT PENALTY ADJUSTMENT
+    // =========================================================================
+    if (action === "ADJUST_TEAM_POINTS") {
+      const teamId = String(body.teamId || "");
+      const delta = Number(body.delta);
+      const reason = String(body.reason || "Staff Adjustment").trim();
+      if (!teamId || Number.isNaN(delta) || delta === 0) {
+        return NextResponse.json(
+          { error: "Select a team and a non-zero point adjustment." },
+          { status: 400 }
+        );
+      }
+      const updated = await prisma.team.update({
+        where: { id: teamId },
+        data: { points: { increment: Math.round(delta) } },
+      });
+      await evaluateTeamReadyForFinal(updated.id);
+      return NextResponse.json({
+        ok: true,
+        message: `${delta > 0 ? "+" : ""}${Math.round(delta)} pts for "${updated.name}" (${reason}). New total: ${updated.points} pts.`,
+        team: updated,
+      });
+    }
+
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });
   } catch (err) {
     console.error("[Staff Scan API Error]", err);

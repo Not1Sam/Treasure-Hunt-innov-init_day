@@ -111,6 +111,22 @@ async function main() {
     });
   }
 
+  const defaultWords = [
+    { word: "SMARTILAB", category: "Lab" },
+    { word: "INNOVATION", category: "Club" },
+    { word: "ARDUINO", category: "Hardware" },
+    { word: "DISCOVERY", category: "Event" },
+    { word: "ROBOTICS", category: "Pole" },
+    { word: "CYBERSECURITY", category: "Pole" },
+  ];
+  for (const w of defaultWords) {
+    await prisma.ransomwareWord.upsert({
+      where: { word: w.word },
+      update: {},
+      create: w,
+    });
+  }
+
   console.log("Database seeded with .env Admin credentials and placeholder tasks.");
 }
 

@@ -69,6 +69,11 @@ export default function GameMasterPCDashboard() {
   const [duelRulesDescription, setDuelRulesDescription] = useState("");
   const [treasureClue, setTreasureClue] = useState("");
 
+  // Live Broadcast & Ransomware Word Pool state
+  const [broadcastInput, setBroadcastInput] = useState("");
+  const [newRansomWord, setNewRansomWord] = useState("");
+  const [newRansomCategory, setNewRansomCategory] = useState("Club");
+
   const [statusMsg, setStatusMsg] = useState("");
 
   const fetchAll = useCallback(async () => {
@@ -451,6 +456,63 @@ export default function GameMasterPCDashboard() {
           <div className="text-3xl font-black mt-1">
             {teams.filter((t: any) => t.status === "COMPLETED").length}
           </div>
+        </div>
+      </div>
+
+      {/* Live Event Controls Bar */}
+      <div className="p-4 rounded-2xl bg-card border border-border flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() =>
+              adminAction(
+                { action: "TOGGLE_FINAL_RELEASE" },
+                data?.config?.finalTreasureReleased
+                  ? "Final Treasure Clue LOCKED."
+                  : "Final Treasure Clue RELEASED to all qualified teams!"
+              )
+            }
+            className={`px-4 py-2 rounded-xl text-xs font-extrabold border ${
+              data?.config?.finalTreasureReleased
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-background text-foreground border-border"
+            }`}
+          >
+            Final Treasure Clue:{" "}
+            {data?.config?.finalTreasureReleased ? "RELEASED" : "LOCKED"}
+          </button>
+          <Link
+            href="/leaderboard"
+            target="_blank"
+            className="px-4 py-2 rounded-xl border border-border bg-background text-xs font-extrabold hover:bg-muted"
+          >
+            Open Projector Leaderboard &rarr;
+          </Link>
+        </div>
+
+        <div className="flex flex-1 min-w-[260px] max-w-xl items-center gap-2">
+          <input
+            type="text"
+            value={broadcastInput}
+            onChange={(e) => setBroadcastInput(e.target.value)}
+            placeholder={
+              data?.config?.broadcastMessage ||
+              "Broadcast live alert to all phones (e.g. 2x pts at Robotics!)"
+            }
+            className="flex-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
+          />
+          <button
+            onClick={() =>
+              adminAction(
+                { action: "SET_BROADCAST", broadcastMessage: broadcastInput },
+                broadcastInput.trim()
+                  ? "Broadcast sent to all phones!"
+                  : "Broadcast cleared."
+              )
+            }
+            className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold"
+          >
+            {broadcastInput.trim() ? "Send" : "Clear"}
+          </button>
         </div>
       </div>
 
@@ -1378,11 +1440,86 @@ export default function GameMasterPCDashboard() {
             </button>
           </form>
 
-          {/* Live PvP Duel Monitor */}
-          <div className="space-y-3">
-            <h3 className="text-lg font-extrabold">
-              Live Team-vs-Team Challenges ({duels.length})
-            </h3>
+          {/* Live PvP Duel Monitor + Ransomware Club Word Pool */}
+          <div className="space-y-6">
+            {/* Club Word Pool for Ransomware */}
+            <div className="p-5 rounded-2xl bg-card border border-border space-y-3">
+              <div>
+                <h3 className="text-base font-extrabold">
+                  Ransomware Club Word Pool ({data?.ransomwareWords?.length || 0})
+                </h3>
+                <p className="text-[11px] text-muted-foreground">
+                  Team Leaders pick from these secret club words when launching a 5-min Ransomware Attack.
+                </p>
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  await adminAction(
+                    {
+                      action: "CREATE_RANSOMWARE_WORD",
+                      word: newRansomWord,
+                      category: newRansomCategory,
+                    },
+                    `Added "${newRansomWord.toUpperCase()}" to Club Word Pool!`
+                  );
+                  setNewRansomWord("");
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  required
+                  placeholder="Word (e.g. SMARTILAB)"
+                  value={newRansomWord}
+                  onChange={(e) => setNewRansomWord(e.target.value)}
+                  className="flex-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold uppercase"
+                />
+                <input
+                  type="text"
+                  placeholder="Category"
+                  value={newRansomCategory}
+                  onChange={(e) => setNewRansomCategory(e.target.value)}
+                  className="w-28 px-3 py-2 rounded-xl bg-background border border-border text-xs"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold"
+                >
+                  Add
+                </button>
+              </form>
+              <div className="flex flex-wrap gap-1.5">
+                {(data?.ransomwareWords || []).map((w: any) => (
+                  <span
+                    key={w.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-background border border-border text-xs font-bold"
+                  >
+                    {w.word}
+                    <span className="text-[10px] text-muted-foreground">
+                      ({w.category})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        adminAction(
+                          { action: "DELETE_RANSOMWARE_WORD", wordId: w.id },
+                          `Removed ${w.word}`
+                        )
+                      }
+                      className="text-muted-foreground hover:text-foreground"
+                    >
+                      &times;
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="text-lg font-extrabold">
+                Live Team-vs-Team Challenges ({duels.length})
+              </h3>
             {duels.length === 0 ? (
               <div className="p-6 rounded-2xl bg-card border border-border text-xs text-muted-foreground text-center">
                 No team challenges recorded yet.
@@ -1462,6 +1599,7 @@ export default function GameMasterPCDashboard() {
                 </div>
               ))
             )}
+            </div>
           </div>
         </div>
       )}

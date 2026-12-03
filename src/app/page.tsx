@@ -62,6 +62,13 @@ export default function ParticipantPWA() {
   const [treasureAnswerInput, setTreasureAnswerInput] = useState("");
   const treasureScannerRef = useRef<any>(null);
 
+  // Ransomware Attack state
+  const [ransomTargetId, setRansomTargetId] = useState("");
+  const [ransomCypher, setRansomCypher] = useState<"CAESAR" | "REVERSE" | "A1Z26">("CAESAR");
+  const [ransomWordId, setRansomWordId] = useState("");
+  const [ransomGuess, setRansomGuess] = useState("");
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
   const fetchState = useCallback(async () => {
     try {
       const res = await fetch("/api/me/state", { cache: "no-store" });
@@ -377,7 +384,42 @@ export default function ParticipantPWA() {
   const user = state?.user;
   const team = state?.team;
   const treasureChain = state?.treasureChain;
+  const activeRansomware = state?.activeRansomware;
+  const ransomwareWords = state?.ransomwareWords || [];
+  const leaderboard = state?.leaderboard || [];
   const otherTeams = state?.otherTeams || [];
+
+  useEffect(() => {
+    if (!activeRansomware) return;
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [activeRansomware]);
+
+  async function handleRansomwareAction(payload: Record<string, any>) {
+    setErrorMsg("");
+    setInfoMsg("");
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/team/ransomware", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        triggerHaptic([40, 60, 80]);
+        setInfoMsg(data.message || "Done!");
+        setRansomGuess("");
+        await fetchState();
+      } else {
+        setErrorMsg(data.error || "Ransomware action failed.");
+      }
+    } catch {
+      setErrorMsg("Network error during ransomware action.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
   const quests = state?.quests || [];
   const config = state?.config || {};
 
@@ -914,17 +956,118 @@ export default function ParticipantPWA() {
                     </span>
                     <span className="font-bold text-foreground">
                       {team.status === "READY_FINAL"
-                        ? "Ready for Game Master!"
+                        ? "Ready for Finale!"
                         : "Hunt Active"}
                     </span>
                   </div>
                 </div>
+
+                {/* LIVE ADMIN BROADCAST BANNER */}
+                {config.broadcastMessage && (
+                  <div className="p-3.5 rounded-2xl bg-primary text-primary-foreground text-xs font-extrabold flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 shrink-0" />
+                    <span>{config.broadcastMessage}</span>
+                  </div>
+                )}
+
+                {/* ACTIVE RANSOMWARE LOCK OVERLAY */}
+                {activeRansomware && (
+                  <div className="p-5 rounded-3xl border-2 border-foreground bg-card space-y-3 shadow-lg">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-2.5 py-1 rounded-full bg-primary text-primary-foreground text-[10px] font-black uppercase tracking-widest">
+                        Ransomware Lock • From {activeRansomware.attackerTeamName}
+                      </span>
+                      <span className="font-mono text-base font-black">
+                        {(() => {
+                          const s = Math.max(
+                            0,
+                            Math.floor(
+                              (new Date(activeRansomware.expiresAt).getTime() -
+                                nowMs) /
+                                1000
+                            )
+                          );
+                          return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+                        })()}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-muted-foreground">
+                      Crack this encrypted Club Word with <strong>0 clues</strong> before time runs out to keep your points &amp; penalize the attacker! Each clue transfers points to them.
+                    </p>
+
+                    <div className="p-3.5 rounded-2xl bg-background border border-border font-mono text-sm font-black tracking-wider text-center break-all">
+                      {activeRansomware.encryptedText}
+                    </div>
+
+                    {activeRansomware.clues?.length > 0 && (
+                      <div className="space-y-1">
+                        {activeRansomware.clues.map((c: string, i: number) => (
+                          <div
+                            key={i}
+                            className="text-xs font-bold px-3 py-1.5 rounded-lg bg-muted"
+                          >
+                            {c}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={ransomGuess}
+                        onChange={(e) => setRansomGuess(e.target.value)}
+                        placeholder="Enter decrypted word..."
+                        className="flex-1 px-3 py-2.5 rounded-xl border border-border bg-background text-xs font-bold uppercase outline-none focus:border-primary"
+                      />
+                      <button
+                        type="button"
+                        disabled={submitting || !ransomGuess.trim()}
+                        onClick={() =>
+                          handleRansomwareAction({
+                            action: "SOLVE",
+                            guess: ransomGuess,
+                          })
+                        }
+                        className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold disabled:opacity-50"
+                      >
+                        Decrypt
+                      </button>
+                    </div>
+
+                    {activeRansomware.cluesUsed < 3 && (
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() =>
+                          handleRansomwareAction({ action: "USE_CLUE" })
+                        }
+                        className="w-full py-2 rounded-xl border border-border bg-background text-[11px] font-bold"
+                      >
+                        Request Clue #{activeRansomware.cluesUsed + 1} (-
+                        {config.ransomwareClueCost ?? 4} pts to attacker)
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {/* TAB 1: QR CODE VIEW */}
                 {activeTab === "qr" && (
                   <div className="space-y-5 text-center">
                     {team.status === "READY_FINAL" &&
                       treasureChain &&
+                      !treasureChain.released && (
+                        <div className="p-4 rounded-2xl bg-card border-2 border-primary text-xs font-bold">
+                          Threshold reached! Your team is qualified for the Final
+                          Treasure Hunt—keep earning points &amp; wait for the
+                          Game Master to release Clue #1 on all phones!
+                        </div>
+                      )}
+
+                    {team.status === "READY_FINAL" &&
+                      treasureChain &&
+                      treasureChain.released &&
                       !treasureChain.completedAllSteps &&
                       treasureChain.currentStep && (
                         <div className="p-5 rounded-3xl bg-card border-2 border-primary text-left space-y-4">
@@ -1378,9 +1521,126 @@ export default function ParticipantPWA() {
                   </div>
                 )}
 
-                {/* TAB 3: TEAM-VS-TEAM CHALLENGES (PVP WAGERING) */}
+                {/* TAB 3: LIVE SCOREBOARD, RANSOMWARE & PVP CHALLENGES */}
                 {activeTab === "duel" && (
                   <div className="space-y-4">
+                    {/* Live Scoreboard */}
+                    <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-extrabold flex items-center gap-1.5">
+                          <Trophy className="w-4 h-4" /> Live Scoreboard
+                        </h3>
+                        <span className="text-[11px] font-bold text-muted-foreground">
+                          {leaderboard.length} Active Teams
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {leaderboard.map((t: any, idx: number) => (
+                          <div
+                            key={t.id}
+                            className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs ${
+                              t.id === team.id
+                                ? "bg-primary text-primary-foreground font-extrabold"
+                                : "bg-background border border-border font-bold"
+                            }`}
+                          >
+                            <span>
+                              #{idx + 1} {t.name}
+                              {t.id === team.id ? " (You)" : ""}
+                            </span>
+                            <span>{t.points} pts</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* 2-Charge Ransomware Attack Launcher (Team Leader) */}
+                    <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded bg-muted">
+                            Cyber Warfare • {team.ransomwareCharges ?? 0}/2 Charges Left
+                          </span>
+                          <h3 className="text-sm font-extrabold mt-1">
+                            Launch Ransomware Attack
+                          </h3>
+                        </div>
+                      </div>
+                      {team.leaderId === user.id ? (
+                        (team.ransomwareCharges ?? 0) > 0 ? (
+                          <div className="space-y-2.5">
+                            <select
+                              value={ransomTargetId}
+                              onChange={(e) => setRansomTargetId(e.target.value)}
+                              className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
+                            >
+                              <option value="">Select Target Team...</option>
+                              {otherTeams.map((t: any) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.name} ({t.points} pts)
+                                </option>
+                              ))}
+                            </select>
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {(["CAESAR", "REVERSE", "A1Z26"] as const).map(
+                                (c) => (
+                                  <button
+                                    key={c}
+                                    type="button"
+                                    onClick={() => setRansomCypher(c)}
+                                    className={`py-2 rounded-xl text-[11px] font-extrabold border ${
+                                      ransomCypher === c
+                                        ? "bg-primary text-primary-foreground border-primary"
+                                        : "bg-background border-border"
+                                    }`}
+                                  >
+                                    {c}
+                                  </button>
+                                )
+                              )}
+                            </div>
+                            <select
+                              value={ransomWordId}
+                              onChange={(e) => setRansomWordId(e.target.value)}
+                              className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
+                            >
+                              <option value="">Select Club Secret Word...</option>
+                              {ransomwareWords.map((w: any) => (
+                                <option key={w.id} value={w.id}>
+                                  {w.word} ({w.category})
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              disabled={
+                                submitting || !ransomTargetId || !ransomWordId
+                              }
+                              onClick={() =>
+                                handleRansomwareAction({
+                                  action: "LAUNCH",
+                                  targetTeamId: ransomTargetId,
+                                  cypherType: ransomCypher,
+                                  wordId: ransomWordId,
+                                })
+                              }
+                              className="w-full py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold disabled:opacity-50"
+                            >
+                              Lock Target&apos;s Points (5 Min Timer)
+                            </button>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">
+                            Your team has used both Ransomware Attack charges.
+                          </p>
+                        )
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          Only your elected Team Leader can launch Ransomware Attacks.
+                        </p>
+                      )}
+                    </div>
+
                     <div className="p-5 rounded-2xl bg-card border border-border space-y-2">
                       <span className="text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-1 rounded-full bg-primary text-primary-foreground">
                         Team-vs-Team Challenge
