@@ -2,7 +2,16 @@
 
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Trophy, ShieldAlert, Radio, Sparkles } from "lucide-react";
+import {
+  Trophy,
+  Crown,
+  Medal,
+  Users,
+  ShieldAlert,
+  Radio,
+  Skull,
+  Zap,
+} from "lucide-react";
 
 export default function LiveProjectorLeaderboard() {
   const [data, setData] = useState<any>(null);
@@ -60,8 +69,8 @@ export default function LiveProjectorLeaderboard() {
             {config.organizationName || "EMSI Innovation Club"} • Live Scoreboard
           </p>
           <h1 className="text-3xl md:text-4xl font-black tracking-tight flex items-center gap-3 mt-1">
-            <Trophy className="w-8 h-8" />
-            {config.eventTitle || "The Lost Treasure"}
+            <Trophy className="w-8 h-8 text-primary" />
+            {config.eventTitle || "RI Discovery Day"}
           </h1>
         </div>
         <div className="flex items-center gap-3">
@@ -110,12 +119,12 @@ export default function LiveProjectorLeaderboard() {
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
-                  className="p-4 rounded-2xl border-2 border-primary bg-card flex items-center justify-between gap-3"
+                  className="p-4 rounded-2xl border-2 border-red-500 bg-red-950/80 text-white flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3">
-                    <ShieldAlert className="w-5 h-5 shrink-0 animate-pulse" />
+                    <ShieldAlert className="w-5 h-5 text-red-400 shrink-0 animate-pulse" />
                     <div>
-                      <p className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-red-300">
                         Active Ransomware Attack ({a.cypherType})
                       </p>
                       <p className="text-sm font-black">
@@ -123,7 +132,7 @@ export default function LiveProjectorLeaderboard() {
                       </p>
                     </div>
                   </div>
-                  <span className="font-mono text-xl font-black tabular-nums">
+                  <span className="font-mono text-xl font-black tabular-nums text-red-200">
                     {mins}:{String(rem).padStart(2, "0")}
                   </span>
                 </motion.div>
@@ -136,8 +145,7 @@ export default function LiveProjectorLeaderboard() {
       <div className="rounded-3xl border border-border bg-card overflow-hidden p-3 space-y-2">
         <div className="grid grid-cols-12 px-4 py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground border-b border-border">
           <div className="col-span-2">Rank</div>
-          <div className="col-span-5">Team</div>
-          <div className="col-span-2">Status</div>
+          <div className="col-span-7">Team</div>
           <div className="col-span-3 text-right">Points</div>
         </div>
 
@@ -151,6 +159,22 @@ export default function LiveProjectorLeaderboard() {
               {teams.map((t: any, idx: number) => {
                 const delta = deltas[t.id];
                 const isFirst = idx === 0;
+                const underAttack = attacks.find(
+                  (a: any) => a.targetTeam?.id === t.id
+                );
+                const attackSecs = underAttack
+                  ? Math.max(
+                      0,
+                      Math.floor(
+                        (new Date(underAttack.expiresAt).getTime() - nowMs) /
+                          1000
+                      )
+                    )
+                  : 0;
+
+                const RankIcon =
+                  idx === 0 ? Crown : idx < 3 ? Medal : Users;
+
                 return (
                   <motion.div
                     key={t.id}
@@ -159,30 +183,48 @@ export default function LiveProjectorLeaderboard() {
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -12 }}
-                    className={`grid grid-cols-12 items-center px-4 py-4 rounded-2xl border ${
-                      isFirst
+                    className={`grid grid-cols-12 items-center px-4 py-4 rounded-2xl border transition-colors ${
+                      underAttack
+                        ? "bg-red-600/90 text-white border-red-400 shadow-lg shadow-red-950/40"
+                        : isFirst
                         ? "bg-primary text-primary-foreground border-primary"
                         : "bg-background text-foreground border-border"
                     }`}
                   >
-                    <div className="col-span-2 text-2xl font-black flex items-center gap-1.5">
-                      #{idx + 1}
-                      {isFirst && <Sparkles className="w-4 h-4" />}
+                    <div className="col-span-2 text-2xl font-black flex items-center gap-2">
+                      <RankIcon className="w-6 h-6 shrink-0" />
+                      <span>#{idx + 1}</span>
                     </div>
-                    <div className="col-span-5 text-lg font-extrabold truncate pr-2">
-                      {t.name}
-                    </div>
-                    <div className="col-span-2">
-                      <span
-                        className={`text-[11px] font-bold uppercase px-2.5 py-1 rounded-full border ${
-                          isFirst
-                            ? "border-primary-foreground/30 bg-primary-foreground/10"
-                            : "border-border bg-card"
-                        }`}
-                      >
-                        {t.status}
+
+                    <div className="col-span-7 flex items-center gap-3 min-w-0 pr-2">
+                      <span className="text-lg md:text-xl font-extrabold truncate">
+                        {t.name}
                       </span>
+                      {underAttack && (
+                        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-950/80 border border-red-300/60 shrink-0">
+                          <motion.span
+                            animate={{
+                              y: [0, -5, 0, -4, 0],
+                              rotate: [-10, 10, -10, 8, 0],
+                              scale: [1, 1.15, 0.95, 1.12, 1],
+                            }}
+                            transition={{
+                              repeat: Infinity,
+                              duration: 0.75,
+                              ease: "easeInOut",
+                            }}
+                            className="inline-flex text-red-400"
+                          >
+                            <Skull className="w-5 h-5" />
+                          </motion.span>
+                          <span className="text-[11px] font-black uppercase tracking-wider text-red-200 font-mono tabular-nums">
+                            HACKED {Math.floor(attackSecs / 60)}:
+                            {String(attackSecs % 60).padStart(2, "0")}
+                          </span>
+                        </div>
+                      )}
                     </div>
+
                     <div className="col-span-3 text-right flex items-center justify-end gap-2">
                       <AnimatePresence>
                         {delta !== undefined && (
@@ -191,7 +233,9 @@ export default function LiveProjectorLeaderboard() {
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             exit={{ opacity: 0, y: -8 }}
                             className={`text-xs font-black px-2 py-0.5 rounded-full ${
-                              isFirst
+                              underAttack
+                                ? "bg-white text-red-700"
+                                : isFirst
                                 ? "bg-primary-foreground text-primary"
                                 : "bg-primary text-primary-foreground"
                             }`}
@@ -200,7 +244,8 @@ export default function LiveProjectorLeaderboard() {
                           </motion.span>
                         )}
                       </AnimatePresence>
-                      <span className="text-2xl font-black tabular-nums">
+                      <span className="text-2xl font-black tabular-nums inline-flex items-center gap-1">
+                        <Zap className="w-5 h-5 shrink-0" />
                         {t.points} pts
                       </span>
                     </div>
