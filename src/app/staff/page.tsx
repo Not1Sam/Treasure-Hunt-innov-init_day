@@ -40,6 +40,10 @@ export default function StaffScannerPage() {
 
   // Camera & manual token state
   const [customPoints, setCustomPoints] = useState<string>("");
+  const [staffEmail, setStaffEmail] = useState("");
+  const [staffPassword, setStaffPassword] = useState("");
+  const [staffLoginError, setStaffLoginError] = useState("");
+  const [staffLoginLoading, setStaffLoginLoading] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
   const [manualQrToken, setManualQrToken] = useState("");
   const [feedback, setFeedback] = useState<{
@@ -270,6 +274,39 @@ export default function StaffScannerPage() {
     }
   }
 
+  async function handleStaffLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setStaffLoginError("");
+    setStaffLoginLoading(true);
+    try {
+      // Clear any existing participant session first
+      await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: staffEmail, password: staffPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStaffLoginError(data.error || "Invalid credentials.");
+        return;
+      }
+      const role = data?.user?.role;
+      if (role !== "STAFF" && role !== "GAME_MASTER") {
+        await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+        setStaffLoginError("This account does not have Staff access.");
+        return;
+      }
+      setStaffPassword("");
+      setLoading(true);
+      await loadData();
+    } catch {
+      setStaffLoginError("Network error. Please try again.");
+    } finally {
+      setStaffLoginLoading(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="h-[100dvh] flex items-center justify-center bg-background text-foreground text-sm font-bold">
@@ -280,18 +317,57 @@ export default function StaffScannerPage() {
 
   const user = me?.user;
   if (!user || (user.role !== "STAFF" && user.role !== "GAME_MASTER")) {
+    const loggedInAsParticipant = Boolean(user);
     return (
-      <div className="h-[100dvh] flex flex-col items-center justify-center p-6 text-center space-y-4 bg-background text-foreground">
-        <h1 className="text-xl font-extrabold">Restricted Area</h1>
-        <p className="text-xs text-muted-foreground max-w-xs">
-          This scanner view is strictly reserved for Staff and the Game Master.
-        </p>
-        <Link
-          href="/"
-          className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
+      <div className="h-[100dvh] flex flex-col items-center justify-center p-6 bg-background text-foreground">
+        <form
+          onSubmit={handleStaffLogin}
+          className="w-full max-w-sm p-6 rounded-2xl bg-card border border-border space-y-4"
         >
-          Return to Participant App
-        </Link>
+          <div className="text-center space-y-1">
+            <span className="text-[10px] font-extrabold uppercase tracking-widest text-muted-foreground">
+              Staff Access
+            </span>
+            <h1 className="text-xl font-extrabold">Staff Sign In</h1>
+            <p className="text-xs text-muted-foreground">
+              {loggedInAsParticipant
+                ? `You're signed in as ${user.email} (participant). Sign in with a staff account to continue.`
+                : "Sign in with your Staff or Game Master account."}
+            </p>
+          </div>
+
+          {staffLoginError && (
+            <div className="p-3 rounded-xl border border-foreground text-xs font-semibold">
+              {staffLoginError}
+            </div>
+          )}
+
+          <input
+            type="email"
+            required
+            autoComplete="username"
+            placeholder="staff@example.com"
+            value={staffEmail}
+            onChange={(e) => setStaffEmail(e.target.value)}
+            className="w-full px-4 py-3 rounded-xl bg-background border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+          <input
+            type="password"
+            required
+            autoComplete="current-password"
+            placeholder="Password"
+            value={staffPassword}
+            onChange={(e) => setStaffPassword(e.target.value)}
+            className="w-full px-4 py-3 rounded-xl bg-background border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+          <button
+            type="submit"
+            disabled={staffLoginLoading}
+            className="w-full py-3 rounded-xl bg-primary text-primary-foreground text-sm font-extrabold disabled:opacity-60"
+          >
+            {staffLoginLoading ? "Signing in..." : "Sign In"}
+          </button>
+        </form>
       </div>
     );
   }
