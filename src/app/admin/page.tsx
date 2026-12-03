@@ -1766,6 +1766,7 @@ export default function GameMasterPCDashboard() {
                       key={w.id}
                       onSubmit={async (e) => {
                         e.preventDefault();
+                        if (!editingRansomWord) return;
                         await adminAction(
                           {
                             action: "UPDATE_RANSOMWARE_WORD",
