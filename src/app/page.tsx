@@ -21,6 +21,7 @@ import {
   MapPin,
   Camera,
   Lock,
+  Skull,
 } from "lucide-react";
 import Link from "next/link";
 import { triggerHaptic, useScreenWakeLock } from "@/lib/native-pwa";
@@ -39,8 +40,16 @@ export default function ParticipantPWA() {
   const [infoMsg, setInfoMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  // Active dashboard tab
-  const [activeTab, setActiveTab] = useState<"qr" | "tasks" | "duel">("qr");
+  // Active dashboard tab (Left: team, Middle: qr, Right: leaderboard)
+  const [activeTab, setActiveTab] = useState<"team" | "qr" | "leaderboard">("qr");
+
+  // Interactive Leaderboard target selection & ATTACK modal
+  const [selectedTargetTeam, setSelectedTargetTeam] = useState<{
+    id: string;
+    name: string;
+    points: number;
+  } | null>(null);
+  const [attackModalOpen, setAttackModalOpen] = useState(false);
 
   // Team Leader PvP Challenge initiation state
   const [defenderTeamId, setDefenderTeamId] = useState("");
@@ -476,13 +485,6 @@ export default function ParticipantPWA() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Link
-            href="/leaderboard"
-            aria-label="Live Scoreboard"
-            className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground active:scale-95 transition"
-          >
-            <Trophy className="w-4 h-4" />
-          </Link>
           {user && (user.role === "STAFF" || user.role === "GAME_MASTER") && (
             <Link
               href="/staff"
@@ -993,6 +995,17 @@ export default function ParticipantPWA() {
                   </div>
                 )}
 
+                {errorMsg && (
+                  <div className="p-3 rounded-xl border border-red-500 bg-red-950/30 text-xs font-bold">
+                    {errorMsg}
+                  </div>
+                )}
+                {infoMsg && (
+                  <div className="p-3 rounded-xl border border-primary bg-card text-xs font-bold">
+                    {infoMsg}
+                  </div>
+                )}
+
                 {/* ACTIVE RANSOMWARE LOCK OVERLAY */}
                 {activeRansomware && (
                   <div className="p-5 rounded-3xl border-2 border-foreground bg-card space-y-3 shadow-lg">
@@ -1263,414 +1276,136 @@ export default function ParticipantPWA() {
                   </div>
                 )}
 
-                {/* TAB 2: PARALLEL MAIN TASKS & 1-2 MEMBER SIDE QUESTS */}
-                {activeTab === "tasks" && (
-                  <div className="space-y-5">
-                    {errorMsg && (
-                      <div className="p-3 rounded-xl border border-foreground bg-card text-xs font-semibold">
-                        {errorMsg}
+                {/* TAB 1 (LEFT): MY TEAM & LEADER */}
+                {activeTab === "team" && (
+                  <div className="space-y-4">
+                    <div className="p-5 rounded-3xl bg-card border border-border space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className="text-[10px] font-extrabold uppercase tracking-widest text-muted-foreground">
+                            Your Squad
+                          </span>
+                          <h3 className="text-lg font-black">{team.name}</h3>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-lg font-black">{team.points} pts</div>
+                          <div className="text-[10px] font-bold text-muted-foreground">
+                            {team.ransomwareCharges ?? 0}/2 Attacks Left
+                          </div>
+                        </div>
                       </div>
-                    )}
+                    </div>
 
-                    {/* Main Task Stands */}
-                    <div className="space-y-3">
-                      <div>
-                        <h3 className="text-base font-extrabold">
-                          Main Task Stands ({mainQuests.length})
-                        </h3>
-                        <p className="text-xs text-muted-foreground">
-                          Divide your team across stands and get scanned by
-                          Station Staff.
-                        </p>
-                      </div>
-                      {mainQuests.map((quest: any) => {
-                        const completed = team.completions.some(
-                          (c: any) => c.questId === quest.id
-                        );
-                        const assignedMembers = team.members.filter(
-                          (m: any) => m.assignedQuestId === quest.id
-                        );
-                        const isAssignedToMe =
-                          user.assignedQuestId === quest.id;
-
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground px-1">
+                        Team Members ({team.members.length})
+                      </h4>
+                      {team.members.map((m: any) => {
+                        const isLeader = team.leaderId === m.id;
+                        const voteCount = team.members.filter(
+                          (v: any) => v.votedForId === m.id
+                        ).length;
                         return (
                           <div
-                            key={quest.id}
-                            className={`p-4 rounded-2xl border transition space-y-3 ${
-                              completed
-                                ? "bg-card/50 border-border opacity-75"
-                                : isAssignedToMe
-                                ? "bg-card border-2 border-primary"
+                            key={m.id}
+                            className={`p-3.5 rounded-2xl border flex items-center justify-between ${
+                              isLeader
+                                ? "bg-primary text-primary-foreground border-primary"
                                 : "bg-card border-border"
                             }`}
                           >
-                            <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                              {isLeader ? (
+                                <Crown className="w-4 h-4 shrink-0" />
+                              ) : (
+                                <Users className="w-4 h-4 shrink-0 opacity-70" />
+                              )}
                               <div>
-                                <span className="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-md bg-muted text-foreground">
-                                  Main Task • Max {quest.maxAssignees} Assigned
-                                </span>
-                                <h4 className="font-extrabold text-sm mt-1.5">
-                                  {quest.title}
-                                </h4>
+                                <div className="text-sm font-extrabold">
+                                  {m.name}
+                                  {m.id === user.id ? " (You)" : ""}
+                                </div>
+                                <div className="text-[11px] opacity-75">
+                                  {isLeader ? "Elected Team Leader" : "Team Member"} •{" "}
+                                  {voteCount} vote{voteCount === 1 ? "" : "s"}
+                                </div>
                               </div>
-                              <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-primary text-primary-foreground shrink-0">
-                                +{quest.basePoints} PTS
-                              </span>
                             </div>
-
-                            <p className="text-xs text-muted-foreground leading-relaxed">
-                              {quest.description}
-                            </p>
-
-                            {quest.standLocation && (
-                              <div className="text-[11px] font-bold text-foreground flex items-center gap-1 bg-muted/60 px-2.5 py-1.5 rounded-lg">
-                                <MapPin className="w-3.5 h-3.5 shrink-0" />
-                                Campus Location: {quest.standLocation}
-                              </div>
-                            )}
-
-                            {assignedMembers.length > 0 && !completed && (
-                              <div className="flex flex-wrap gap-1.5 pt-1">
-                                {assignedMembers.map((m: any) => (
-                                  <span
-                                    key={m.id}
-                                    className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-background border border-border"
-                                  >
-                                    {m.name}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-
-                            {completed ? (
-                              <div className="py-2 px-3 rounded-xl bg-background border border-border text-xs font-extrabold flex items-center gap-1.5">
-                                <CheckCircle2 className="w-4 h-4" />
-                                Completed by Team
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleAssignQuest(
-                                    isAssignedToMe ? null : quest.id
-                                  )
-                                }
-                                className={`w-full py-2.5 rounded-xl text-xs font-bold transition active:scale-[0.98] ${
-                                  isAssignedToMe
-                                    ? "bg-primary text-primary-foreground"
-                                    : "bg-background border border-border text-foreground"
-                                }`}
-                              >
-                                {isAssignedToMe
-                                  ? "Assigned to You (Tap to Leave)"
-                                  : "I'll Take This Task"}
-                              </button>
-                            )}
                           </div>
                         );
                       })}
                     </div>
-
                   </div>
                 )}
 
-                {/* TAB 3: LIVE SCOREBOARD, RANSOMWARE & PVP CHALLENGES */}
-                {activeTab === "duel" && (
-                  <div className="space-y-4">
-                    {/* Live Scoreboard */}
-                    <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-sm font-extrabold flex items-center gap-1.5">
-                          <Trophy className="w-4 h-4" /> Live Scoreboard
+                {/* TAB 3 (RIGHT): VERTICAL LEADERBOARD & INTERACTIVE ATTACK */}
+                {activeTab === "leaderboard" && (
+                  <div
+                    className="space-y-4 pb-20"
+                    onClick={() => setSelectedTargetTeam(null)}
+                  >
+                    <div className="flex items-center justify-between px-1">
+                      <div>
+                        <h3 className="text-base font-extrabold flex items-center gap-1.5">
+                          <Trophy className="w-4 h-4" /> General Standing
                         </h3>
-                        <span className="text-[11px] font-bold text-muted-foreground">
-                          {leaderboard.length} Active Teams
-                        </span>
+                        <p className="text-[11px] text-muted-foreground">
+                          Tap any rival team to target them for a Ransomware Attack ({team.ransomwareCharges ?? 0}/2 left).
+                        </p>
                       </div>
-                      <div className="space-y-1.5">
-                        {leaderboard.map((t: any, idx: number) => (
-                          <div
+                    </div>
+
+                    <div className="space-y-2">
+                      {leaderboard.map((t: any, idx: number) => {
+                        const isMine = t.id === team.id;
+                        const isSelected = selectedTargetTeam?.id === t.id;
+                        return (
+                          <motion.div
                             key={t.id}
-                            className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs ${
-                              t.id === team.id
-                                ? "bg-primary text-primary-foreground font-extrabold"
-                                : "bg-background border border-border font-bold"
+                            layout
+                            animate={
+                              isSelected
+                                ? { scale: [1, 1.02, 1] }
+                                : { scale: 1 }
+                            }
+                            transition={
+                              isSelected
+                                ? { repeat: Infinity, duration: 1.2, ease: "easeInOut" }
+                                : { type: "spring", stiffness: 300, damping: 25 }
+                            }
+                            onClick={(e) => {
+                              if (isMine) return;
+                              e.stopPropagation();
+                              triggerHaptic(15);
+                              setSelectedTargetTeam(
+                                isSelected
+                                  ? null
+                                  : { id: t.id, name: t.name, points: t.points }
+                              );
+                            }}
+                            className={`flex items-center justify-between px-4 py-3.5 rounded-2xl border transition-colors ${
+                              isMine
+                                ? "bg-primary text-primary-foreground border-primary font-extrabold"
+                                : isSelected
+                                ? "bg-red-600 text-white border-red-400 font-extrabold shadow-lg shadow-red-950/40 cursor-pointer"
+                                : "bg-card border-border font-bold cursor-pointer hover:border-primary/60"
                             }`}
                           >
-                            <span>
-                              #{idx + 1} {t.name}
-                              {t.id === team.id ? " (You)" : ""}
-                            </span>
-                            <span>{t.points} pts</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* 2-Charge Ransomware Attack Launcher (Team Leader) */}
-                    <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <span className="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded bg-muted">
-                            No Staff Needed • {team.ransomwareCharges ?? 0}/2 Charges Left
-                          </span>
-                          <h3 className="text-sm font-extrabold mt-1">
-                            Launch Ransomware Attack
-                          </h3>
-                        </div>
-                      </div>
-                      {team.leaderId === user.id ? (
-                        (team.ransomwareCharges ?? 0) > 0 ? (
-                          <div className="space-y-2.5">
-                            <select
-                              value={ransomTargetId}
-                              onChange={(e) => setRansomTargetId(e.target.value)}
-                              className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
-                            >
-                              <option value="">Select Target Team...</option>
-                              {otherTeams.map((t: any) => (
-                                <option key={t.id} value={t.id}>
-                                  {t.name} ({t.points} pts)
-                                </option>
-                              ))}
-                            </select>
-                            <div className="grid grid-cols-3 gap-1.5">
-                              {(["CAESAR", "REVERSE", "A1Z26"] as const).map(
-                                (c) => (
-                                  <button
-                                    key={c}
-                                    type="button"
-                                    onClick={() => setRansomCypher(c)}
-                                    className={`py-2 rounded-xl text-[11px] font-extrabold border ${
-                                      ransomCypher === c
-                                        ? "bg-primary text-primary-foreground border-primary"
-                                        : "bg-background border-border"
-                                    }`}
-                                  >
-                                    {c}
-                                  </button>
-                                )
-                              )}
-                            </div>
-                            <select
-                              value={ransomWordId}
-                              onChange={(e) => setRansomWordId(e.target.value)}
-                              className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
-                            >
-                              <option value="">Select Club Secret Word...</option>
-                              {ransomwareWords.map((w: any) => (
-                                <option key={w.id} value={w.id}>
-                                  {w.word} ({w.category})
-                                </option>
-                              ))}
-                            </select>
-                            <button
-                              type="button"
-                              disabled={
-                                submitting || !ransomTargetId || !ransomWordId
-                              }
-                              onClick={() =>
-                                handleRansomwareAction({
-                                  action: "LAUNCH",
-                                  targetTeamId: ransomTargetId,
-                                  cypherType: ransomCypher,
-                                  wordId: ransomWordId,
-                                })
-                              }
-                              className="w-full py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold disabled:opacity-50"
-                            >
-                              Lock Target&apos;s Points (5 Min Timer)
-                            </button>
-                          </div>
-                        ) : (
-                          <p className="text-xs text-muted-foreground">
-                            Your team has used both Ransomware Attack charges.
-                          </p>
-                        )
-                      ) : (
-                        <p className="text-xs text-muted-foreground">
-                          Only your elected Team Leader can launch Ransomware Attacks.
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="p-5 rounded-2xl bg-card border border-border space-y-2">
-                      <span className="text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-1 rounded-full bg-primary text-primary-foreground">
-                        Team-vs-Team Challenge
-                      </span>
-                      <h3 className="text-lg font-extrabold pt-1">
-                        High-Stakes Progression Duel
-                      </h3>
-                      <p className="text-xs text-muted-foreground leading-relaxed">
-                        {config.duelRulesDescription}
-                      </p>
-                      <div className="grid grid-cols-3 gap-2 pt-2 text-center">
-                        <div className="p-2.5 rounded-xl bg-background border border-border">
-                          <div className="text-[10px] text-muted-foreground font-bold uppercase">
-                            Challenger Win
-                          </div>
-                          <div className="text-sm font-black mt-0.5">
-                            +{Math.round(wagerPoints * (config.duelChallengerWinMultiplier || 1))} PTS
-                          </div>
-                        </div>
-                        <div className="p-2.5 rounded-xl bg-background border border-border">
-                          <div className="text-[10px] text-muted-foreground font-bold uppercase">
-                            Challenger Loss
-                          </div>
-                          <div className="text-sm font-black mt-0.5">
-                            -{Math.round(wagerPoints * (config.duelChallengerLossPenalty || 1))} PTS
-                          </div>
-                        </div>
-                        <div className="p-2.5 rounded-xl bg-background border border-border">
-                          <div className="text-[10px] text-muted-foreground font-bold uppercase">
-                            Defender Win
-                          </div>
-                          <div className="text-sm font-black mt-0.5">
-                            +{Math.round(wagerPoints * (config.duelDefenderWinMultiplier || 2))} PTS
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Team Duel QR Card */}
-                    {team.teamDuelQrToken && (
-                      <div className="p-4 rounded-2xl bg-card border border-border text-center space-y-2">
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block">
-                          Team Duel QR Code (Show to Referee Staff)
-                        </span>
-                        <div className="p-4 rounded-2xl bg-white text-black inline-block mx-auto">
-                          <QRCodeSVG
-                            value={team.teamDuelQrToken}
-                            size={160}
-                            level="M"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Team Leader Challenge Initiation Form */}
-                    {team.leaderId === user.id && (
-                      <form
-                        onSubmit={handleInitiateChallenge}
-                        className="p-4 rounded-2xl bg-card border-2 border-primary space-y-3"
-                      >
-                        <div className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5">
-                          <Crown className="w-4 h-4" /> Team Leader: Issue a
-                          Challenge
-                        </div>
-
-                        {errorMsg && (
-                          <div className="p-2.5 rounded-xl bg-background border border-foreground text-xs font-bold">
-                            {errorMsg}
-                          </div>
-                        )}
-                        {infoMsg && (
-                          <div className="p-2.5 rounded-xl bg-background border border-primary text-xs font-bold">
-                            {infoMsg}
-                          </div>
-                        )}
-
-                        <div>
-                          <label className="text-[11px] font-bold text-muted-foreground">
-                            Select Rival Team to Challenge
-                          </label>
-                          <select
-                            required
-                            value={defenderTeamId}
-                            onChange={(e) => setDefenderTeamId(e.target.value)}
-                            className="w-full mt-1 px-3 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
-                          >
-                            <option value="">-- Choose Target Team --</option>
-                            {otherTeams.map((ot: any) => (
-                              <option key={ot.id} value={ot.id}>
-                                Team {ot.name} ({ot.points} PTS)
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <label className="text-[11px] font-bold text-muted-foreground">
-                              Challenge Title / Activity
-                            </label>
-                            <input
-                              type="text"
-                              placeholder="Placeholder Duel"
-                              value={challengeTitle}
-                              onChange={(e) =>
-                                setChallengeTitle(e.target.value)
-                              }
-                              className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[11px] font-bold text-muted-foreground">
-                              Wager Points
-                            </label>
-                            <input
-                              type="number"
-                              min={1}
-                              max={50}
-                              value={wagerPoints}
-                              onChange={(e) =>
-                                setWagerPoints(Number(e.target.value))
-                              }
-                              className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
-                            />
-                          </div>
-                        </div>
-
-                        <button
-                          type="submit"
-                          className="w-full py-3 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold active:scale-95 transition"
-                        >
-                          Launch Team Challenge
-                        </button>
-                      </form>
-                    )}
-
-                    {/* Duel History */}
-                    <div className="space-y-2">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                        Team Challenge Log
-                      </h4>
-                      {team.duelsInitiated.length === 0 &&
-                      team.duelsDefended.length === 0 ? (
-                        <div className="p-4 rounded-2xl bg-card border border-border text-xs text-muted-foreground text-center">
-                          No team challenges recorded yet.
-                        </div>
-                      ) : (
-                        [...team.duelsInitiated, ...team.duelsDefended].map(
-                          (d: any) => (
-                            <div
-                              key={d.id}
-                              className="p-3.5 rounded-xl bg-card border border-border text-xs flex items-center justify-between"
-                            >
-                              <div>
-                                <div className="font-bold">
-                                  {d.challengeTitle || "Team Challenge"} •{" "}
-                                  {d.challenger?.name || "Challenger"} vs{" "}
-                                  {d.defender?.name || "Defender"}
-                                </div>
-                                <div className="text-muted-foreground">
-                                  Wager: {d.wagerPoints} PTS • Status:{" "}
-                                  <strong>{d.status.replace("_", " ")}</strong>
-                                </div>
-                              </div>
-                              <span className="font-extrabold text-right">
-                                {d.status === "PENDING"
-                                  ? "Awaiting Referee"
-                                  : d.status === "CHALLENGER_WON"
-                                  ? `Challenger +${d.challengerWinReward}`
-                                  : d.status === "DEFENDER_WON"
-                                  ? `Defender +${d.defenderWinReward}`
-                                  : "Cancelled"}
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="text-sm font-black w-7 shrink-0">
+                                #{idx + 1}
+                              </span>
+                              <span className="text-sm truncate">
+                                {t.name}
+                                {isMine ? " (You)" : ""}
                               </span>
                             </div>
-                          )
-                        )
-                      )}
+                            <span className="text-sm font-black shrink-0">
+                              {t.points} pts
+                            </span>
+                          </motion.div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -1679,7 +1414,153 @@ export default function ParticipantPWA() {
         </AnimatePresence>
       </main>
 
-      {/* Native Mobile Bottom Navigation Bar */}
+      {/* Pop-up ATTACK Button when a rival team is selected */}
+      <AnimatePresence mode="wait">
+        {activeTab === "leaderboard" && selectedTargetTeam && !attackModalOpen && (
+          <motion.div
+            key={selectedTargetTeam.id}
+            initial={{ opacity: 0, y: 50, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 50, scale: 0.9 }}
+            transition={{ type: "spring", stiffness: 380, damping: 24 }}
+            className="fixed bottom-20 left-1/2 -translate-x-1/2 w-[calc(100%-2.5rem)] max-w-sm z-40"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic([30, 40, 30]);
+                setRansomTargetId(selectedTargetTeam.id);
+                setAttackModalOpen(true);
+              }}
+              className="w-full py-3.5 px-5 rounded-2xl bg-red-600 text-white border-2 border-red-300 shadow-xl flex items-center justify-center gap-2.5 text-sm font-black tracking-wide active:scale-[0.98]"
+            >
+              <motion.span
+                animate={{
+                  y: [0, -4, 0, -3, 0],
+                  rotate: [-10, 10, -10, 8, 0],
+                }}
+                transition={{ repeat: Infinity, duration: 0.7 }}
+                className="inline-flex"
+              >
+                <Skull className="w-5 h-5" />
+              </motion.span>
+              <span>ATTACK {selectedTargetTeam.name.toUpperCase()}</span>
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Verify Ransomware Attack Modal */}
+      <AnimatePresence>
+        {attackModalOpen && selectedTargetTeam && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => {
+              setAttackModalOpen(false);
+              setSelectedTargetTeam(null);
+            }}
+            className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ y: 40, scale: 0.95 }}
+              animate={{ y: 0, scale: 1 }}
+              exit={{ y: 40, scale: 0.95 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-3xl bg-card border-2 border-red-500 p-5 space-y-4 shadow-2xl"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Skull className="w-5 h-5 text-red-500" />
+                  <h3 className="text-base font-black">
+                    Attack {selectedTargetTeam.name}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttackModalOpen(false);
+                    setSelectedTargetTeam(null);
+                  }}
+                  className="text-xs font-bold px-2.5 py-1 rounded-lg border border-border"
+                >
+                  Cancel
+                </button>
+              </div>
+
+              {(team?.ransomwareCharges ?? 0) <= 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Your team has used both Ransomware Attack charges.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-[11px] font-bold uppercase text-muted-foreground block mb-1.5">
+                      1. Choose Cypher Type
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(["CAESAR", "REVERSE", "A1Z26"] as const).map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => setRansomCypher(c)}
+                          className={`py-2 rounded-xl text-[11px] font-extrabold border ${
+                            ransomCypher === c
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "bg-background border-border"
+                          }`}
+                        >
+                          {c}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-bold uppercase text-muted-foreground block mb-1.5">
+                      2. Choose Club Secret Word
+                    </label>
+                    <select
+                      value={ransomWordId}
+                      onChange={(e) => setRansomWordId(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
+                    >
+                      <option value="">Select Club Secret Word...</option>
+                      {ransomwareWords.map((w: any) => (
+                        <option key={w.id} value={w.id}>
+                          {w.word} ({w.category})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={submitting || !ransomWordId}
+                    onClick={async () => {
+                      await handleRansomwareAction({
+                        action: "LAUNCH",
+                        targetTeamId: selectedTargetTeam.id,
+                        cypherType: ransomCypher,
+                        wordId: ransomWordId,
+                      });
+                      setAttackModalOpen(false);
+                      setSelectedTargetTeam(null);
+                    }}
+                    className="w-full py-3 rounded-xl bg-red-600 text-white text-xs font-black uppercase tracking-wider disabled:opacity-50"
+                  >
+                    Confirm &amp; Launch Attack
+                  </button>
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Native Mobile Bottom Navigation Bar (Left: My Team, Middle: My QR, Right: Leaderboard) */}
       {state?.authenticated &&
         user?.isVerified &&
         team &&
@@ -1689,6 +1570,24 @@ export default function ParticipantPWA() {
               type="button"
               onClick={() => {
                 triggerHaptic(10);
+                setSelectedTargetTeam(null);
+                setActiveTab("team");
+              }}
+              className={`py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition ${
+                activeTab === "team"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground"
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              My Team
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(10);
+                setSelectedTargetTeam(null);
                 setActiveTab("qr");
               }}
               className={`py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition ${
@@ -1705,32 +1604,16 @@ export default function ParticipantPWA() {
               type="button"
               onClick={() => {
                 triggerHaptic(10);
-                setActiveTab("tasks");
+                setActiveTab("leaderboard");
               }}
               className={`py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition ${
-                activeTab === "tasks"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground"
-              }`}
-            >
-              <Compass className="w-4 h-4" />
-              Missions
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic(10);
-                setActiveTab("duel");
-              }}
-              className={`py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition ${
-                activeTab === "duel"
+                activeTab === "leaderboard"
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground"
               }`}
             >
               <Trophy className="w-4 h-4" />
-              Scoreboard
+              Leaderboard
             </button>
           </nav>
         )}
