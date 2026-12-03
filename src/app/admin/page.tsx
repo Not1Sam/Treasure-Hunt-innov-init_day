@@ -46,6 +46,7 @@ export default function GameMasterPCDashboard() {
   const [type, setType] = useState<"MAIN_TASK" | "SIDE_QUEST">("MAIN_TASK");
   const [basePoints, setBasePoints] = useState(15);
   const [maxAssignees, setMaxAssignees] = useState(2);
+  const [editingQuest, setEditingQuest] = useState<any>(null);
 
   // Final Treasure Hunt Chain form
   const [treasureTitle, setTreasureTitle] = useState("");
@@ -73,6 +74,15 @@ export default function GameMasterPCDashboard() {
   const [broadcastInput, setBroadcastInput] = useState("");
   const [newRansomWord, setNewRansomWord] = useState("");
   const [newRansomCategory, setNewRansomCategory] = useState("Club");
+  const [editingRansomWord, setEditingRansomWord] = useState<{
+    id: string;
+    word: string;
+    category: string;
+  } | null>(null);
+  const [ransomDurationSec, setRansomDurationSec] = useState(300);
+  const [ransomClueCost, setRansomClueCost] = useState(4);
+  const [ransomSuccessDrain, setRansomSuccessDrain] = useState(10);
+  const [ransomFailPenalty, setRansomFailPenalty] = useState(8);
 
   const [statusMsg, setStatusMsg] = useState("");
 
@@ -113,6 +123,10 @@ export default function GameMasterPCDashboard() {
               dashJson.config.duelRulesDescription || ""
             );
             setTreasureClue(dashJson.config.finalTreasureClue || "");
+            setRansomDurationSec(dashJson.config.ransomwareDurationSec ?? 300);
+            setRansomClueCost(dashJson.config.ransomwareClueCost ?? 4);
+            setRansomSuccessDrain(dashJson.config.ransomwareSuccessDrain ?? 10);
+            setRansomFailPenalty(dashJson.config.ransomwareFailPenalty ?? 8);
           }
         }
       }
@@ -259,6 +273,27 @@ export default function GameMasterPCDashboard() {
     setEditingTreasureStep(null);
   }
 
+  async function handleSaveQuestEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingQuest) return;
+    await adminAction(
+      {
+        action: "UPDATE_QUEST",
+        questId: editingQuest.id,
+        title: editingQuest.title,
+        description: editingQuest.description,
+        standLocation: editingQuest.standLocation,
+        type: editingQuest.type,
+        basePoints: Number(editingQuest.basePoints) || 15,
+        maxAssignees: Number(editingQuest.maxAssignees) || 2,
+        isRequired: Boolean(editingQuest.isRequired),
+        isActive: Boolean(editingQuest.isActive),
+      },
+      `Updated "${editingQuest.title}"`
+    );
+    setEditingQuest(null);
+  }
+
   async function handleSaveConfig(e: React.FormEvent) {
     e.preventDefault();
     await adminAction(
@@ -273,6 +308,10 @@ export default function GameMasterPCDashboard() {
         duelChallengerWinMultiplier: challengerWinMult,
         duelChallengerLossPenalty: challengerLossMult,
         duelDefenderWinMultiplier: defenderMultiplier,
+        ransomwareDurationSec: ransomDurationSec,
+        ransomwareClueCost: ransomClueCost,
+        ransomwareSuccessDrain: ransomSuccessDrain,
+        ransomwareFailPenalty: ransomFailPenalty,
         duelRulesDescription,
         finalTreasureClue: treasureClue,
       },
@@ -376,41 +415,41 @@ export default function GameMasterPCDashboard() {
   const duels = data?.duels || [];
 
   return (
-    <div className="min-h-screen bg-background text-foreground p-6 md:p-10 space-y-8 max-w-7xl mx-auto">
-      {/* Top Desktop Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-border">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-            <span>{organizationName || "Placeholder Organization"}</span>
-            <span className="px-2 py-0.5 rounded-md bg-card border border-border font-mono text-[11px]">
+    <div className="min-h-screen bg-background text-foreground p-3 sm:p-6 md:p-10 space-y-5 sm:space-y-8 max-w-7xl mx-auto overflow-x-hidden">
+      {/* Top Responsive Header */}
+      <header className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 pb-4 sm:pb-6 border-b border-border">
+        <div className="min-w-0">
+          <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+            <span className="truncate">{organizationName || "Placeholder Organization"}</span>
+            <span className="px-2 py-0.5 rounded-md bg-card border border-border font-mono text-[10px] sm:text-[11px] shrink-0">
               {process.env.NEXT_PUBLIC_APP_VERSION || "v1"}
             </span>
           </span>
-          <h1 className="text-3xl font-black tracking-tight mt-1">
+          <h1 className="text-xl sm:text-3xl font-black tracking-tight mt-1">
             Game Master Admin Command Center
           </h1>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={fetchAll}
-            className="px-3.5 py-2.5 rounded-xl border border-border text-xs font-bold flex items-center gap-1.5"
+            className="px-3 py-2 rounded-xl border border-border text-xs font-bold flex items-center gap-1.5"
           >
-            <RefreshCw className="w-4 h-4" /> Refresh
+            <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
           <Link
             href="/staff"
-            className="px-3.5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5"
+            className="px-3 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5"
           >
-            <QrCode className="w-4 h-4" /> Staff QR Scanner
+            <QrCode className="w-3.5 h-3.5" /> Staff Portal
           </Link>
           <button
             onClick={async () => {
               await fetch("/api/auth/logout", { method: "POST" });
               await fetchAll();
             }}
-            className="px-3.5 py-2.5 rounded-xl border border-border text-xs font-bold flex items-center gap-1.5"
+            className="px-3 py-2 rounded-xl border border-border text-xs font-bold flex items-center gap-1.5"
           >
-            <LogOut className="w-4 h-4" /> Lock Admin
+            <LogOut className="w-3.5 h-3.5" /> Lock Admin
           </button>
         </div>
       </header>
@@ -428,36 +467,36 @@ export default function GameMasterPCDashboard() {
       )}
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <div className="p-5 rounded-2xl bg-card border border-border">
-          <span className="text-xs text-muted-foreground font-bold uppercase">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-4">
+        <div className="p-3.5 sm:p-5 rounded-2xl bg-card border border-border">
+          <span className="text-[10px] sm:text-xs text-muted-foreground font-bold uppercase">
             Total Users
           </span>
-          <div className="text-3xl font-black mt-1">{users.length}</div>
+          <div className="text-2xl sm:text-3xl font-black mt-1">{users.length}</div>
         </div>
-        <div className="p-5 rounded-2xl bg-card border border-border">
-          <span className="text-xs text-muted-foreground font-bold uppercase">
+        <div className="p-3.5 sm:p-5 rounded-2xl bg-card border border-border">
+          <span className="text-[10px] sm:text-xs text-muted-foreground font-bold uppercase">
             Active Teams
           </span>
-          <div className="text-3xl font-black mt-1">{teams.length}</div>
+          <div className="text-2xl sm:text-3xl font-black mt-1">{teams.length}</div>
         </div>
-        <div className="p-5 rounded-2xl bg-card border border-border">
-          <span className="text-xs text-muted-foreground font-bold uppercase">
-            Main & Side Quests
+        <div className="p-3.5 sm:p-5 rounded-2xl bg-card border border-border">
+          <span className="text-[10px] sm:text-xs text-muted-foreground font-bold uppercase">
+            Activities / Stands
           </span>
-          <div className="text-3xl font-black mt-1">{quests.length}</div>
+          <div className="text-2xl sm:text-3xl font-black mt-1">{quests.length}</div>
         </div>
-        <div className="p-5 rounded-2xl bg-card border border-border">
-          <span className="text-xs text-muted-foreground font-bold uppercase">
+        <div className="p-3.5 sm:p-5 rounded-2xl bg-card border border-border">
+          <span className="text-[10px] sm:text-xs text-muted-foreground font-bold uppercase">
             PvP Duels
           </span>
-          <div className="text-3xl font-black mt-1">{duels.length}</div>
+          <div className="text-2xl sm:text-3xl font-black mt-1">{duels.length}</div>
         </div>
-        <div className="p-5 rounded-2xl bg-card border border-border">
-          <span className="text-xs text-muted-foreground font-bold uppercase">
+        <div className="col-span-2 sm:col-span-1 p-3.5 sm:p-5 rounded-2xl bg-card border border-border">
+          <span className="text-[10px] sm:text-xs text-muted-foreground font-bold uppercase">
             Treasure Winners
           </span>
-          <div className="text-3xl font-black mt-1">
+          <div className="text-2xl sm:text-3xl font-black mt-1">
             {teams.filter((t: any) => t.status === "COMPLETED").length}
           </div>
         </div>
@@ -493,7 +532,7 @@ export default function GameMasterPCDashboard() {
           </Link>
         </div>
 
-        <div className="flex flex-1 min-w-[260px] max-w-xl items-center gap-2">
+        <div className="flex flex-1 w-full sm:min-w-[260px] max-w-xl items-center gap-2">
           <input
             type="text"
             value={broadcastInput}
@@ -502,7 +541,7 @@ export default function GameMasterPCDashboard() {
               data?.config?.broadcastMessage ||
               "Broadcast live alert to all phones (e.g. 2x pts at Robotics!)"
             }
-            className="flex-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
+            className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-background border border-border text-xs"
           />
           <button
             onClick={() =>
@@ -513,64 +552,64 @@ export default function GameMasterPCDashboard() {
                   : "Broadcast cleared."
               )
             }
-            className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold"
+            className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold shrink-0"
           >
             {broadcastInput.trim() ? "Send" : "Clear"}
           </button>
         </div>
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-border pb-4">
+      {/* Navigation Tabs (Horizontally scrollable on mobile, wrapping on desktop) */}
+      <div className="flex overflow-x-auto sm:flex-wrap gap-2 border-b border-border pb-3 -mx-3 px-3 sm:mx-0 sm:px-0">
         <button
           onClick={() => setActiveTab("TEAMS")}
-          className={`px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 ${
+          className={`shrink-0 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 ${
             activeTab === "TEAMS"
               ? "bg-primary text-primary-foreground"
               : "bg-card border border-border text-muted-foreground"
           }`}
         >
-          <Trophy className="w-4 h-4" /> Teams & Live Progression ({teams.length})
+          <Trophy className="w-4 h-4" /> Teams ({teams.length})
         </button>
         <button
           onClick={() => setActiveTab("QUESTS")}
-          className={`px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 ${
+          className={`shrink-0 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 ${
             activeTab === "QUESTS"
               ? "bg-primary text-primary-foreground"
               : "bg-card border border-border text-muted-foreground"
           }`}
         >
-          <Compass className="w-4 h-4" /> Main Tasks & Side Quests ({quests.length})
+          <Compass className="w-4 h-4" /> Activities ({quests.length})
         </button>
         <button
           onClick={() => setActiveTab("TREASURE")}
-          className={`px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 ${
+          className={`shrink-0 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 ${
             activeTab === "TREASURE"
               ? "bg-primary text-primary-foreground"
               : "bg-card border border-border text-muted-foreground"
           }`}
         >
-          <QrCode className="w-4 h-4" /> Final Treasure Chain ({data?.treasureSteps?.length || 0})
+          <QrCode className="w-4 h-4" /> Finale Clues ({data?.treasureSteps?.length || 0})
         </button>
         <button
           onClick={() => setActiveTab("DUELS_CONFIG")}
-          className={`px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 ${
+          className={`shrink-0 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 ${
             activeTab === "DUELS_CONFIG"
               ? "bg-primary text-primary-foreground"
               : "bg-card border border-border text-muted-foreground"
           }`}
         >
-          <Swords className="w-4 h-4" /> PvP Challenges & Event Settings
+          <Swords className="w-4 h-4" /> Cyphers & Settings
         </button>
         <button
           onClick={() => setActiveTab("USERS")}
-          className={`px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 ${
+          className={`shrink-0 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 ${
             activeTab === "USERS"
               ? "bg-primary text-primary-foreground"
               : "bg-card border border-border text-muted-foreground"
           }`}
         >
-          <Users className="w-4 h-4" /> Users & Staff Roles ({users.length})
+          <Users className="w-4 h-4" /> Users & Roles ({users.length})
         </button>
       </div>
 
@@ -908,7 +947,25 @@ export default function GameMasterPCDashboard() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() =>
+                      setEditingQuest({
+                        id: q.id,
+                        title: q.title || "",
+                        description: q.description || "",
+                        standLocation: q.standLocation || "",
+                        type: q.type || "MAIN_TASK",
+                        basePoints: q.basePoints ?? 15,
+                        maxAssignees: q.maxAssignees ?? 2,
+                        isRequired: Boolean(q.isRequired),
+                        isActive: Boolean(q.isActive),
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold border border-border bg-background hover:bg-muted"
+                  >
+                    Edit
+                  </button>
                   <button
                     onClick={() => setSelectedCypherQuest(q)}
                     className="px-3 py-1.5 rounded-lg text-xs font-bold border border-border bg-background hover:bg-muted flex items-center gap-1"
@@ -947,6 +1004,142 @@ export default function GameMasterPCDashboard() {
               </div>
             ))}
           </div>
+
+          {editingQuest && (
+            <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <form
+                onSubmit={handleSaveQuestEdit}
+                className="w-full max-w-md rounded-2xl bg-card border-2 border-primary p-5 space-y-3 shadow-xl max-h-[90dvh] overflow-y-auto"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-base font-black">Edit Activity / Stand</h3>
+                  <button
+                    type="button"
+                    onClick={() => setEditingQuest(null)}
+                    className="px-2.5 py-1 rounded-lg border border-border text-xs font-bold"
+                  >
+                    Close
+                  </button>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground">
+                    Title
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editingQuest.title}
+                    onChange={(e) =>
+                      setEditingQuest({ ...editingQuest, title: e.target.value })
+                    }
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground">
+                    Description
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={editingQuest.description}
+                    onChange={(e) =>
+                      setEditingQuest({
+                        ...editingQuest,
+                        description: e.target.value,
+                      })
+                    }
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground">
+                    Stand / Room Location
+                  </label>
+                  <input
+                    type="text"
+                    value={editingQuest.standLocation}
+                    onChange={(e) =>
+                      setEditingQuest({
+                        ...editingQuest,
+                        standLocation: e.target.value,
+                      })
+                    }
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-bold text-muted-foreground">
+                      Base Points (1st Place)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={editingQuest.basePoints}
+                      onChange={(e) =>
+                        setEditingQuest({
+                          ...editingQuest,
+                          basePoints: Number(e.target.value),
+                        })
+                      }
+                      className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-muted-foreground">
+                      Max Members
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={editingQuest.maxAssignees}
+                      onChange={(e) =>
+                        setEditingQuest({
+                          ...editingQuest,
+                          maxAssignees: Number(e.target.value),
+                        })
+                      }
+                      className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center gap-4 pt-1">
+                  <label className="flex items-center gap-2 text-xs font-bold">
+                    <input
+                      type="checkbox"
+                      checked={editingQuest.isActive}
+                      onChange={(e) =>
+                        setEditingQuest({
+                          ...editingQuest,
+                          isActive: e.target.checked,
+                        })
+                      }
+                    />
+                    Active
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-bold">
+                    <input
+                      type="checkbox"
+                      checked={editingQuest.isRequired}
+                      onChange={(e) =>
+                        setEditingQuest({
+                          ...editingQuest,
+                          isRequired: e.target.checked,
+                        })
+                      }
+                    />
+                    Required for Finale
+                  </label>
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold"
+                >
+                  Save Activity Changes
+                </button>
+              </form>
+            </div>
+          )}
 
           {selectedCypherQuest && (
             <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1432,6 +1625,59 @@ export default function GameMasterPCDashboard() {
               </div>
             </div>
 
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-1 border-t border-border">
+              <div>
+                <label className="text-xs font-bold text-muted-foreground">
+                  Cypher Timer (sec)
+                </label>
+                <input
+                  type="number"
+                  min={30}
+                  value={ransomDurationSec}
+                  onChange={(e) => setRansomDurationSec(Number(e.target.value))}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground">
+                  Clue Penalty (pts)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={ransomClueCost}
+                  onChange={(e) => setRansomClueCost(Number(e.target.value))}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground">
+                  Attack Drain (pts)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={ransomSuccessDrain}
+                  onChange={(e) =>
+                    setRansomSuccessDrain(Number(e.target.value))
+                  }
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground">
+                  0-Clue Defend Penalty
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={ransomFailPenalty}
+                  onChange={(e) => setRansomFailPenalty(Number(e.target.value))}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                />
+              </div>
+            </div>
+
             <div>
               <label className="text-xs font-bold text-muted-foreground">
                 Team-vs-Team Challenge Rules Text (Shown on Participant Phones)
@@ -1514,29 +1760,99 @@ export default function GameMasterPCDashboard() {
                 </button>
               </form>
               <div className="flex flex-wrap gap-1.5">
-                {(data?.ransomwareWords || []).map((w: any) => (
-                  <span
-                    key={w.id}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-background border border-border text-xs font-bold"
-                  >
-                    {w.word}
-                    <span className="text-[10px] text-muted-foreground">
-                      ({w.category})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        adminAction(
-                          { action: "DELETE_RANSOMWARE_WORD", wordId: w.id },
-                          `Removed ${w.word}`
-                        )
-                      }
-                      className="text-muted-foreground hover:text-foreground"
+                {(data?.ransomwareWords || []).map((w: any) =>
+                  editingRansomWord?.id === w.id ? (
+                    <form
+                      key={w.id}
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        await adminAction(
+                          {
+                            action: "UPDATE_RANSOMWARE_WORD",
+                            wordId: w.id,
+                            word: editingRansomWord.word,
+                            category: editingRansomWord.category,
+                          },
+                          `Updated "${editingRansomWord.word.toUpperCase()}"`
+                        );
+                        setEditingRansomWord(null);
+                      }}
+                      className="flex flex-wrap items-center gap-1.5 w-full p-2 rounded-xl bg-background border border-primary"
                     >
-                      &times;
-                    </button>
-                  </span>
-                ))}
+                      <input
+                        type="text"
+                        required
+                        value={editingRansomWord.word}
+                        onChange={(e) =>
+                          setEditingRansomWord({
+                            ...editingRansomWord,
+                            word: e.target.value,
+                          })
+                        }
+                        className="flex-1 min-w-[110px] px-2.5 py-1 rounded-lg bg-card border border-border text-xs font-bold uppercase"
+                      />
+                      <input
+                        type="text"
+                        value={editingRansomWord.category}
+                        onChange={(e) =>
+                          setEditingRansomWord({
+                            ...editingRansomWord,
+                            category: e.target.value,
+                          })
+                        }
+                        className="w-24 px-2.5 py-1 rounded-lg bg-card border border-border text-xs"
+                      />
+                      <button
+                        type="submit"
+                        className="px-2.5 py-1 rounded-lg bg-primary text-primary-foreground text-xs font-bold"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingRansomWord(null)}
+                        className="px-2 py-1 rounded-lg border border-border text-xs font-bold"
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  ) : (
+                    <span
+                      key={w.id}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-background border border-border text-xs font-bold"
+                    >
+                      {w.word}
+                      <span className="text-[10px] text-muted-foreground">
+                        ({w.category})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingRansomWord({
+                            id: w.id,
+                            word: w.word,
+                            category: w.category || "Club",
+                          })
+                        }
+                        className="text-[10px] underline text-muted-foreground hover:text-foreground ml-1"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          adminAction(
+                            { action: "DELETE_RANSOMWARE_WORD", wordId: w.id },
+                            `Removed ${w.word}`
+                          )
+                        }
+                        className="text-muted-foreground hover:text-foreground"
+                      >
+                        &times;
+                      </button>
+                    </span>
+                  )
+                )}
               </div>
             </div>
 

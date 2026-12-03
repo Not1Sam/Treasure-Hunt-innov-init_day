@@ -372,6 +372,31 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, word: created });
     }
 
+    if (action === "UPDATE_RANSOMWARE_WORD") {
+      const word = body.word
+        ? String(body.word).trim().toUpperCase()
+        : undefined;
+      if (word !== undefined && (word.length < 3 || !/^[A-Z0-9 ]+$/.test(word))) {
+        return NextResponse.json(
+          { error: "Word must be at least 3 characters (letters, numbers, spaces)." },
+          { status: 400 }
+        );
+      }
+      const updated = await prisma.ransomwareWord.update({
+        where: { id: body.wordId },
+        data: {
+          word,
+          category:
+            body.category !== undefined
+              ? String(body.category).trim() || "Club"
+              : undefined,
+          isActive:
+            body.isActive !== undefined ? Boolean(body.isActive) : undefined,
+        },
+      });
+      return NextResponse.json({ ok: true, word: updated });
+    }
+
     if (action === "DELETE_RANSOMWARE_WORD") {
       await prisma.ransomwareWord.delete({
         where: { id: body.wordId },
@@ -444,6 +469,22 @@ export async function POST(req: Request) {
             Number(body.duelChallengerLossPenalty) || 1.0,
           duelDefenderWinMultiplier:
             Number(body.duelDefenderWinMultiplier) || 2.0,
+          ransomwareDurationSec:
+            body.ransomwareDurationSec !== undefined
+              ? Math.max(30, Number(body.ransomwareDurationSec) || 300)
+              : undefined,
+          ransomwareClueCost:
+            body.ransomwareClueCost !== undefined
+              ? Math.max(0, Number(body.ransomwareClueCost) || 4)
+              : undefined,
+          ransomwareSuccessDrain:
+            body.ransomwareSuccessDrain !== undefined
+              ? Math.max(0, Number(body.ransomwareSuccessDrain) || 10)
+              : undefined,
+          ransomwareFailPenalty:
+            body.ransomwareFailPenalty !== undefined
+              ? Math.max(0, Number(body.ransomwareFailPenalty) || 8)
+              : undefined,
           duelRulesDescription: String(body.duelRulesDescription || "").trim(),
           finalTreasureClue: String(body.finalTreasureClue || "").trim(),
         },
