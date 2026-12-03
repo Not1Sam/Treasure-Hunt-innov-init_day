@@ -277,6 +277,9 @@ export default function ParticipantPWA() {
         if (cancelled) return;
         const qr = new Html5Qrcode("participant-cypher-reader");
         cypherScannerRef.current = qr;
+        document
+          .getElementById("participant-cypher-reader")
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
         await qr.start(
           { facingMode: "environment" },
           { fps: 10, qrbox: { width: 220, height: 220 } },
@@ -353,6 +356,9 @@ export default function ParticipantPWA() {
         if (cancelled) return;
         const qr = new Html5Qrcode("participant-treasure-reader");
         treasureScannerRef.current = qr;
+        document
+          .getElementById("participant-treasure-reader")
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
         await qr.start(
           { facingMode: "environment" },
           { fps: 10, qrbox: { width: 220, height: 220 } },

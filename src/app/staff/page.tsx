@@ -96,6 +96,9 @@ export default function StaffScannerPage() {
         if (cancelled) return;
         const qr = new Html5Qrcode("staff-qr-reader");
         scannerRef.current = qr;
+        document
+          .getElementById("staff-qr-reader")
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
         await qr.start(
           { facingMode: "environment" },
           { fps: 10, qrbox: { width: 230, height: 230 } },
