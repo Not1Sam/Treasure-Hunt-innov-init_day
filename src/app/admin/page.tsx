@@ -16,6 +16,7 @@ import {
   Swords,
   Compass,
   LogOut,
+  Pencil,
 } from "lucide-react";
 
 type AdminTab = "TEAMS" | "QUESTS" | "TREASURE" | "DUELS_CONFIG" | "USERS";
@@ -53,6 +54,7 @@ export default function GameMasterPCDashboard() {
   const [treasureLocationHint, setTreasureLocationHint] = useState("");
   const [treasureOrder, setTreasureOrder] = useState(1);
   const [selectedTreasureStep, setSelectedTreasureStep] = useState<any>(null);
+  const [editingTreasureStep, setEditingTreasureStep] = useState<any>(null);
 
   // Dynamic Event & Challenge Config form (100% Placeholder-driven)
   const [organizationName, setOrganizationName] = useState("");
@@ -217,6 +219,35 @@ export default function GameMasterPCDashboard() {
     setTreasureAnswer("");
     setTreasureLocationHint("");
     setTreasureOrder((prev) => prev + 1);
+  }
+
+  function startEditTreasureStep(s: any) {
+    setEditingTreasureStep({
+      id: s.id,
+      title: s.title || "",
+      riddleText: s.riddleText || "",
+      cypherAnswer: s.cypherAnswer || "",
+      irlLocationHint: s.irlLocationHint || "",
+      stepOrder: s.stepOrder ?? 1,
+    });
+  }
+
+  async function handleSaveTreasureStepEdit() {
+    if (!editingTreasureStep) return;
+    const stepTitle = editingTreasureStep.title;
+    await adminAction(
+      {
+        action: "UPDATE_TREASURE_STEP",
+        stepId: editingTreasureStep.id,
+        title: stepTitle,
+        riddleText: editingTreasureStep.riddleText,
+        cypherAnswer: editingTreasureStep.cypherAnswer,
+        irlLocationHint: editingTreasureStep.irlLocationHint,
+        stepOrder: Number(editingTreasureStep.stepOrder) || undefined,
+      },
+      `Updated "${stepTitle}"`
+    );
+    setEditingTreasureStep(null);
   }
 
   async function handleSaveConfig(e: React.FormEvent) {
@@ -1003,48 +1034,144 @@ export default function GameMasterPCDashboard() {
             {(data?.treasureSteps || []).map((s: any) => (
               <div
                 key={s.id}
-                className="p-4 rounded-2xl bg-card border border-border flex flex-wrap items-center justify-between gap-4"
+                className="p-4 rounded-2xl bg-card border border-border"
               >
-                <div className="space-y-1 max-w-xl">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-primary text-primary-foreground">
-                      Step {s.stepOrder}
-                    </span>
-                    {s.cypherAnswer && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-muted">
-                        Answer: {s.cypherAnswer}
+                {editingTreasureStep?.id === s.id ? (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-primary text-primary-foreground">
+                        Editing Step {s.stepOrder}
                       </span>
-                    )}
-                  </div>
-                  <h4 className="text-sm font-extrabold">{s.title}</h4>
-                  <p className="text-xs text-muted-foreground">{s.riddleText}</p>
-                  {s.irlLocationHint && (
-                    <div className="text-[11px] font-semibold text-muted-foreground">
-                      QR Hidden At: {s.irlLocationHint}
+                      <div className="flex gap-2">
+                        <button
+                          onClick={handleSaveTreasureStepEdit}
+                          className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-extrabold"
+                        >
+                          Save
+                        </button>
+                        <button
+                          onClick={() => setEditingTreasureStep(null)}
+                          className="px-3 py-1.5 rounded-lg border border-border text-xs font-bold"
+                        >
+                          Cancel
+                        </button>
+                      </div>
                     </div>
-                  )}
-                </div>
+                    <input
+                      type="text"
+                      value={editingTreasureStep.title}
+                      onChange={(e) =>
+                        setEditingTreasureStep((prev: any) => ({
+                          ...prev,
+                          title: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl bg-background border border-border text-sm font-bold"
+                    />
+                    <textarea
+                      rows={3}
+                      placeholder="Riddle / sentence shown in app"
+                      value={editingTreasureStep.riddleText}
+                      onChange={(e) =>
+                        setEditingTreasureStep((prev: any) => ({
+                          ...prev,
+                          riddleText: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="IRL Location Note (admin-only, where you hide the QR)"
+                      value={editingTreasureStep.irlLocationHint}
+                      onChange={(e) =>
+                        setEditingTreasureStep((prev: any) => ({
+                          ...prev,
+                          irlLocationHint: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        placeholder="Optional Cypher Answer"
+                        value={editingTreasureStep.cypherAnswer}
+                        onChange={(e) =>
+                          setEditingTreasureStep((prev: any) => ({
+                            ...prev,
+                            cypherAnswer: e.target.value,
+                          }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs"
+                      />
+                      <input
+                        type="number"
+                        min={1}
+                        value={editingTreasureStep.stepOrder}
+                        onChange={(e) =>
+                          setEditingTreasureStep((prev: any) => ({
+                            ...prev,
+                            stepOrder: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="space-y-1 max-w-xl">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-primary text-primary-foreground">
+                          Step {s.stepOrder}
+                        </span>
+                        {s.cypherAnswer && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-muted">
+                            Answer: {s.cypherAnswer}
+                          </span>
+                        )}
+                      </div>
+                      <h4 className="text-sm font-extrabold">{s.title}</h4>
+                      <p className="text-xs text-muted-foreground">
+                        {s.riddleText}
+                      </p>
+                      {s.irlLocationHint && (
+                        <div className="text-[11px] font-semibold text-muted-foreground">
+                          QR Hidden At: {s.irlLocationHint}
+                        </div>
+                      )}
+                    </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setSelectedTreasureStep(s)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold border border-border bg-background hover:bg-muted flex items-center gap-1"
-                  >
-                    <QrCode className="w-3.5 h-3.5" />
-                    IRL QR
-                  </button>
-                  <button
-                    onClick={() =>
-                      adminAction(
-                        { action: "DELETE_TREASURE_STEP", stepId: s.id },
-                        `Deleted "${s.title}"`
-                      )
-                    }
-                    className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => startEditTreasureStep(s)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold border border-border bg-background hover:bg-muted flex items-center gap-1"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => setSelectedTreasureStep(s)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold border border-border bg-background hover:bg-muted flex items-center gap-1"
+                      >
+                        <QrCode className="w-3.5 h-3.5" />
+                        IRL QR
+                      </button>
+                      <button
+                        onClick={() =>
+                          adminAction(
+                            { action: "DELETE_TREASURE_STEP", stepId: s.id },
+                            `Deleted "${s.title}"`
+                          )
+                        }
+                        className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
