@@ -504,9 +504,9 @@ export default function ParticipantPWA() {
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <img
-            src="/icon-192.png"
-            alt="Innovation Club Logo"
-            className="w-9 h-9 rounded-xl object-cover border border-border shrink-0"
+            src="/innov-logo.jpg"
+            alt="INNOV Team Logo"
+            className="w-10 h-10 rounded-xl object-contain bg-white p-0.5 border border-border shrink-0"
           />
           <div className="min-w-0">
             <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
