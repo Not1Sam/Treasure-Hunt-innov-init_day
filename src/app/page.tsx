@@ -1566,7 +1566,7 @@ export default function ParticipantPWA() {
                       <div className="flex items-center justify-between">
                         <div>
                           <span className="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded bg-muted">
-                            Cyber Warfare • {team.ransomwareCharges ?? 0}/2 Charges Left
+                            No Staff Needed • {team.ransomwareCharges ?? 0}/2 Charges Left
                           </span>
                           <h3 className="text-sm font-extrabold mt-1">
                             Launch Ransomware Attack

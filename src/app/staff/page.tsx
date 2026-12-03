@@ -12,6 +12,7 @@ import {
   Monitor,
   Lock,
   Plus,
+  LogOut,
 } from "lucide-react";
 import { triggerHaptic } from "@/lib/native-pwa";
 
@@ -403,15 +404,32 @@ export default function StaffScannerPage() {
           </div>
         </div>
 
-        {isGameMaster && (
-          <Link
-            href="/admin"
-            className="px-3 py-1.5 rounded-lg bg-card border border-border text-xs font-bold flex items-center gap-1.5"
+        <div className="flex items-center gap-2">
+          {isGameMaster && (
+            <Link
+              href="/admin"
+              className="px-3 py-1.5 rounded-lg bg-card border border-border text-xs font-bold flex items-center gap-1.5"
+            >
+              <Monitor className="w-3.5 h-3.5" />
+              Admin
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={async () => {
+              await fetch("/api/auth/logout", { method: "POST" });
+              setMe(null);
+              setDashboard(null);
+              setStaffEmail("");
+              setStaffPassword("");
+            }}
+            aria-label="Sign out"
+            className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground"
+            title="Sign Out"
           >
-            <Monitor className="w-3.5 h-3.5" />
-            Admin Panel
-          </Link>
-        )}
+            <LogOut className="w-4 h-4" />
+          </button>
+        </div>
       </header>
 
       {/* Mode Switcher Tabs */}
