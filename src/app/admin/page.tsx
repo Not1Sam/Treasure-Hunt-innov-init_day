@@ -77,8 +77,14 @@ export default function GameMasterPCDashboard() {
   const [organizationName, setOrganizationName] = useState("");
   const [eventTitle, setEventTitle] = useState("");
   const [eventSubtitle, setEventSubtitle] = useState("");
-  const [targetPoints, setTargetPoints] = useState(45);
-  const [requireAllMain, setRequireAllMain] = useState(true);
+  const [targetPoints, setTargetPoints] = useState(40);
+  const [requireAllMain, setRequireAllMain] = useState(false);
+  const [standWinPoints, setStandWinPoints] = useState(15);
+  const [standLosePoints, setStandLosePoints] = useState(5);
+  const [bracketFirstPoints, setBracketFirstPoints] = useState(15);
+  const [bracketSecondPoints, setBracketSecondPoints] = useState(10);
+  const [bracketThirdPoints, setBracketThirdPoints] = useState(5);
+  const [bracketFourthPoints, setBracketFourthPoints] = useState(0);
   const [defaultWager, setDefaultWager] = useState(3);
   const [challengerWinMult, setChallengerWinMult] = useState(1.0);
   const [challengerLossMult, setChallengerLossMult] = useState(1.0);
@@ -123,8 +129,14 @@ export default function GameMasterPCDashboard() {
             setOrganizationName(dashJson.config.organizationName || "");
             setEventTitle(dashJson.config.eventTitle || "");
             setEventSubtitle(dashJson.config.eventSubtitle || "");
-            setTargetPoints(dashJson.config.targetPointsForTreasure ?? 45);
+            setTargetPoints(dashJson.config.targetPointsForTreasure ?? 40);
             setRequireAllMain(Boolean(dashJson.config.requireAllMainTasks));
+            setStandWinPoints(dashJson.config.standWinPoints ?? 15);
+            setStandLosePoints(dashJson.config.standLosePoints ?? 5);
+            setBracketFirstPoints(dashJson.config.bracketFirstPoints ?? 15);
+            setBracketSecondPoints(dashJson.config.bracketSecondPoints ?? 10);
+            setBracketThirdPoints(dashJson.config.bracketThirdPoints ?? 5);
+            setBracketFourthPoints(dashJson.config.bracketFourthPoints ?? 0);
             setDefaultWager(dashJson.config.defaultDuelWager ?? 3);
             setChallengerWinMult(
               dashJson.config.duelChallengerWinMultiplier ?? 1.0
@@ -320,6 +332,12 @@ export default function GameMasterPCDashboard() {
         eventSubtitle,
         targetPointsForTreasure: targetPoints,
         requireAllMainTasks: requireAllMain,
+        standWinPoints,
+        standLosePoints,
+        bracketFirstPoints,
+        bracketSecondPoints,
+        bracketThirdPoints,
+        bracketFourthPoints,
         defaultDuelWager: defaultWager,
         duelChallengerWinMultiplier: challengerWinMult,
         duelChallengerLossPenalty: challengerLossMult,
@@ -428,7 +446,27 @@ export default function GameMasterPCDashboard() {
             }`}
           >
             Group Bracket (4/grp):{" "}
-            {data?.config?.groupTournamentMode ? "ON (15/10/5/0)" : "OFF (15/5)"}
+            {data?.config?.groupTournamentMode
+              ? `ON (${data?.config?.bracketFirstPoints ?? 15}/${data?.config?.bracketSecondPoints ?? 10}/${data?.config?.bracketThirdPoints ?? 5}/${data?.config?.bracketFourthPoints ?? 0})`
+              : `OFF (${data?.config?.standWinPoints ?? 15}/${data?.config?.standLosePoints ?? 5})`}
+          </button>
+          <button
+            onClick={() =>
+              adminAction(
+                { action: "TOGGLE_FREE_FOR_ALL" },
+                data?.config?.freeForAllMode
+                  ? "Free-for-All OFF — teams below target points returned to ACTIVE."
+                  : "FREE-FOR-ALL ON! All active teams received Clue #1 and are eligible to win!"
+              )
+            }
+            className={`px-4 py-2 rounded-xl text-xs font-extrabold border ${
+              data?.config?.freeForAllMode
+                ? "bg-amber-400 text-amber-950 border-amber-300 shadow-lg shadow-amber-400/20"
+                : "bg-background text-foreground border-border"
+            }`}
+          >
+            Free-for-All:{" "}
+            {data?.config?.freeForAllMode ? "ON (All Eligible!)" : "OFF"}
           </button>
           <Link
               href="/"
@@ -482,7 +520,27 @@ export default function GameMasterPCDashboard() {
             }`}
           >
             Group Bracket (4/grp):{" "}
-            {data?.config?.groupTournamentMode ? "ON (15/10/5/0)" : "OFF (15/5)"}
+            {data?.config?.groupTournamentMode
+              ? `ON (${data?.config?.bracketFirstPoints ?? 15}/${data?.config?.bracketSecondPoints ?? 10}/${data?.config?.bracketThirdPoints ?? 5}/${data?.config?.bracketFourthPoints ?? 0})`
+              : `OFF (${data?.config?.standWinPoints ?? 15}/${data?.config?.standLosePoints ?? 5})`}
+          </button>
+          <button
+            onClick={() =>
+              adminAction(
+                { action: "TOGGLE_FREE_FOR_ALL" },
+                data?.config?.freeForAllMode
+                  ? "Free-for-All OFF — teams below target points returned to ACTIVE."
+                  : "FREE-FOR-ALL ON! All active teams received Clue #1 and are eligible to win!"
+              )
+            }
+            className={`px-4 py-2 rounded-xl text-xs font-extrabold border ${
+              data?.config?.freeForAllMode
+                ? "bg-amber-400 text-amber-950 border-amber-300 shadow-lg shadow-amber-400/20"
+                : "bg-background text-foreground border-border"
+            }`}
+          >
+            Free-for-All:{" "}
+            {data?.config?.freeForAllMode ? "ON (All Eligible!)" : "OFF"}
           </button>
           <Link
             href="/leaderboard"
@@ -616,7 +674,27 @@ export default function GameMasterPCDashboard() {
             }`}
           >
             Group Bracket (4/grp):{" "}
-            {data?.config?.groupTournamentMode ? "ON (15/10/5/0)" : "OFF (15/5)"}
+            {data?.config?.groupTournamentMode
+              ? `ON (${data?.config?.bracketFirstPoints ?? 15}/${data?.config?.bracketSecondPoints ?? 10}/${data?.config?.bracketThirdPoints ?? 5}/${data?.config?.bracketFourthPoints ?? 0})`
+              : `OFF (${data?.config?.standWinPoints ?? 15}/${data?.config?.standLosePoints ?? 5})`}
+          </button>
+          <button
+            onClick={() =>
+              adminAction(
+                { action: "TOGGLE_FREE_FOR_ALL" },
+                data?.config?.freeForAllMode
+                  ? "Free-for-All OFF — teams below target points returned to ACTIVE."
+                  : "FREE-FOR-ALL ON! All active teams received Clue #1 and are eligible to win!"
+              )
+            }
+            className={`px-4 py-2 rounded-xl text-xs font-extrabold border ${
+              data?.config?.freeForAllMode
+                ? "bg-amber-400 text-amber-950 border-amber-300 shadow-lg shadow-amber-400/20"
+                : "bg-background text-foreground border-border"
+            }`}
+          >
+            Free-for-All:{" "}
+            {data?.config?.freeForAllMode ? "ON (All Eligible!)" : "OFF"}
           </button>
           <Link
             href="/leaderboard"
@@ -691,7 +769,7 @@ export default function GameMasterPCDashboard() {
               : "bg-card border border-border text-muted-foreground"
           }`}
         >
-          <QrCode className="w-4 h-4" /> Golden Ticket &amp; Troll QRs (
+          <QrCode className="w-4 h-4" /> Treasure &amp; QRs (
           {(data?.treasureSteps?.length || 0) + (data?.easterEggs?.length || 0)})
         </button>
         <button
@@ -702,7 +780,7 @@ export default function GameMasterPCDashboard() {
               : "bg-card border border-border text-muted-foreground"
           }`}
         >
-          <Swords className="w-4 h-4" /> Cyphers & Settings
+          <Swords className="w-4 h-4" /> Points &amp; Settings
         </button>
         <button
           onClick={() => setActiveTab("USERS")}
@@ -2005,16 +2083,116 @@ export default function GameMasterPCDashboard() {
               />
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-muted-foreground">
-                Target Treasure PTS
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-bold text-muted-foreground">
+                  Target Treasure PTS (to unlock Clue #1)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={targetPoints}
+                  onChange={(e) => setTargetPoints(Number(e.target.value))}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                />
+              </div>
+              <label className="flex items-center gap-2 pt-5 text-xs font-bold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={requireAllMain}
+                  onChange={(e) => setRequireAllMain(e.target.checked)}
+                  className="rounded border-border"
+                />
+                Require ALL Main Stands (ignore points threshold)
               </label>
-              <input
-                type="number"
-                value={targetPoints}
-                onChange={(e) => setTargetPoints(Number(e.target.value))}
-                className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
-              />
+            </div>
+
+            <div className="space-y-2 pt-2 border-t border-border">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                Stand Points — 1v1 Mode
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground">
+                    Winner (pts)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={standWinPoints}
+                    onChange={(e) => setStandWinPoints(Number(e.target.value))}
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground">
+                    Loser (pts)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={standLosePoints}
+                    onChange={(e) => setStandLosePoints(Number(e.target.value))}
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-2 border-t border-border">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                Stand Points — Group Bracket Mode (4 Teams)
+              </p>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground">
+                    1st Place (pts)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={bracketFirstPoints}
+                    onChange={(e) => setBracketFirstPoints(Number(e.target.value))}
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground">
+                    2nd Place (pts)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={bracketSecondPoints}
+                    onChange={(e) => setBracketSecondPoints(Number(e.target.value))}
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground">
+                    3rd Place (pts)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={bracketThirdPoints}
+                    onChange={(e) => setBracketThirdPoints(Number(e.target.value))}
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground">
+                    4th Place (pts)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={bracketFourthPoints}
+                    onChange={(e) => setBracketFourthPoints(Number(e.target.value))}
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-1 border-t border-border">

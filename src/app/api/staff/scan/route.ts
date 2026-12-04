@@ -28,9 +28,11 @@ async function evaluateTeamReadyForFinal(teamId: string) {
   const targetPoints = config?.targetPointsForTreasure ?? 40;
   const requireAllMain = config?.requireAllMainTasks ?? true;
 
-  const qualifies = requireAllMain
-    ? allMainDone
-    : team.points >= targetPoints || allMainDone;
+  const qualifies =
+    Boolean(config?.freeForAllMode) ||
+    (requireAllMain
+      ? allMainDone
+      : team.points >= targetPoints || allMainDone);
 
   if (qualifies && team.status === "ACTIVE") {
     await prisma.team.update({
@@ -295,15 +297,23 @@ export async function POST(req: Request) {
         );
       }
 
+      const gameCfg = await prisma.gameConfig.findUnique({
+        where: { id: "singleton" },
+      });
+
       const outcomePts =
-        outcome === "WINNER" || outcome === "FIRST"
-          ? quest.basePoints || 15
+        outcome === "WINNER"
+          ? gameCfg?.standWinPoints ?? 15
+          : outcome === "LOSER"
+          ? gameCfg?.standLosePoints ?? 5
+          : outcome === "FIRST"
+          ? gameCfg?.bracketFirstPoints ?? 15
           : outcome === "SECOND"
-          ? 10
-          : outcome === "LOSER" || outcome === "THIRD"
-          ? 5
+          ? gameCfg?.bracketSecondPoints ?? 10
+          : outcome === "THIRD"
+          ? gameCfg?.bracketThirdPoints ?? 5
           : outcome === "FOURTH"
-          ? 0
+          ? gameCfg?.bracketFourthPoints ?? 0
           : null;
 
       const parsedPoints =

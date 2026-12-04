@@ -596,6 +596,57 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, groupTournamentMode: nextVal });
     }
 
+    if (action === "TOGGLE_FREE_FOR_ALL") {
+      const current = await prisma.gameConfig.findUnique({
+        where: { id: "singleton" },
+      });
+      const nextVal = !(current?.freeForAllMode ?? false);
+      await prisma.gameConfig.upsert({
+        where: { id: "singleton" },
+        update: { freeForAllMode: nextVal },
+        create: { id: "singleton", freeForAllMode: nextVal },
+      });
+
+      if (nextVal) {
+        // Promote all ACTIVE teams so every team immediately receives Clue #1 and is eligible to win
+        await prisma.team.updateMany({
+          where: { status: "ACTIVE" },
+          data: { status: "READY_FINAL" },
+        });
+      } else {
+        // Revert READY_FINAL teams that haven't reached the normal target/stands
+        const targetPoints = current?.targetPointsForTreasure ?? 40;
+        const requireAllMain = current?.requireAllMainTasks ?? true;
+        const requiredMainQuests = await prisma.quest.findMany({
+          where: { isActive: true, type: "MAIN_TASK", isRequired: true },
+          select: { id: true },
+        });
+        const readyTeams = await prisma.team.findMany({
+          where: { status: "READY_FINAL" },
+          include: { completions: { select: { questId: true } } },
+        });
+        const demoteIds: string[] = [];
+        for (const t of readyTeams) {
+          const doneIds = new Set(t.completions.map((c) => c.questId));
+          const allMainDone =
+            requiredMainQuests.length > 0 &&
+            requiredMainQuests.every((q) => doneIds.has(q.id));
+          const qualifies = requireAllMain
+            ? allMainDone
+            : t.points >= targetPoints || allMainDone;
+          if (!qualifies) demoteIds.push(t.id);
+        }
+        if (demoteIds.length > 0) {
+          await prisma.team.updateMany({
+            where: { id: { in: demoteIds } },
+            data: { status: "ACTIVE" },
+          });
+        }
+      }
+
+      return NextResponse.json({ ok: true, freeForAllMode: nextVal });
+    }
+
     if (action === "AUTO_ASSIGN_GROUPS") {
       const groupSize = Math.max(2, Math.min(8, Number(body.groupSize) || 4));
       const teams = await prisma.team.findMany({
@@ -653,8 +704,32 @@ export async function POST(req: Request) {
             body.eventTitle || "Placeholder Initiation Day Treasure Hunt"
           ).trim(),
           eventSubtitle: String(body.eventSubtitle || "").trim(),
-          targetPointsForTreasure: Number(body.targetPointsForTreasure) || 45,
+          targetPointsForTreasure: Number(body.targetPointsForTreasure) || 40,
           requireAllMainTasks: Boolean(body.requireAllMainTasks),
+          standWinPoints:
+            body.standWinPoints !== undefined
+              ? Math.max(0, Number(body.standWinPoints) || 0)
+              : undefined,
+          standLosePoints:
+            body.standLosePoints !== undefined
+              ? Math.max(0, Number(body.standLosePoints) || 0)
+              : undefined,
+          bracketFirstPoints:
+            body.bracketFirstPoints !== undefined
+              ? Math.max(0, Number(body.bracketFirstPoints) || 0)
+              : undefined,
+          bracketSecondPoints:
+            body.bracketSecondPoints !== undefined
+              ? Math.max(0, Number(body.bracketSecondPoints) || 0)
+              : undefined,
+          bracketThirdPoints:
+            body.bracketThirdPoints !== undefined
+              ? Math.max(0, Number(body.bracketThirdPoints) || 0)
+              : undefined,
+          bracketFourthPoints:
+            body.bracketFourthPoints !== undefined
+              ? Math.max(0, Number(body.bracketFourthPoints) || 0)
+              : undefined,
           defaultDuelWager: Number(body.defaultDuelWager) || 3,
           duelChallengerWinMultiplier:
             Number(body.duelChallengerWinMultiplier) || 1.0,

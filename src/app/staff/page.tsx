@@ -500,25 +500,25 @@ export default function StaffScannerPage() {
                           {
                             id: "FIRST",
                             label: "1st Place",
-                            pts: selectedQuest.basePoints || 15,
+                            pts: dashboard?.config?.bracketFirstPoints ?? 15,
                             sub: "Winners' Final Win",
                           },
                           {
                             id: "SECOND",
                             label: "2nd Place",
-                            pts: 10,
+                            pts: dashboard?.config?.bracketSecondPoints ?? 10,
                             sub: "Winners' Final Loss",
                           },
                           {
                             id: "THIRD",
                             label: "3rd Place",
-                            pts: 5,
+                            pts: dashboard?.config?.bracketThirdPoints ?? 5,
                             sub: "Losers' Match Win",
                           },
                           {
                             id: "FOURTH",
                             label: "4th Place",
-                            pts: 0,
+                            pts: dashboard?.config?.bracketFourthPoints ?? 0,
                             sub: "Losers' Match Loss",
                           },
                         ] as const
@@ -562,7 +562,7 @@ export default function StaffScannerPage() {
                         }`}
                       >
                         <CheckCircle2 className="w-5 h-5" />
-                        <span>Winner (+{selectedQuest.basePoints} pts)</span>
+                        <span>Winner (+{dashboard?.config?.standWinPoints ?? 15} pts)</span>
                         <span className="text-[10px] opacity-80">
                           Scan Team QR
                         </span>
@@ -581,7 +581,7 @@ export default function StaffScannerPage() {
                         }`}
                       >
                         <XCircle className="w-5 h-5" />
-                        <span>Loser (+5 pts)</span>
+                        <span>Loser (+{dashboard?.config?.standLosePoints ?? 5} pts)</span>
                         <span className="text-[10px] opacity-80">
                           Scan Team QR
                         </span>
