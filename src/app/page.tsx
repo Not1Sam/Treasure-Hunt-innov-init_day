@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { triggerHaptic, useScreenWakeLock } from "@/lib/native-pwa";
+import InstallPwaBanner from "@/components/InstallPwaBanner";
 
 export default function ParticipantPWA() {
   const [state, setState] = useState<any>(null);
@@ -537,6 +538,8 @@ export default function ParticipantPWA() {
           )}
         </div>
       </header>
+
+      <InstallPwaBanner />
 
       {/* Main Scrollable Viewport */}
       <main className="flex-1 native-scroll px-5 py-5">
