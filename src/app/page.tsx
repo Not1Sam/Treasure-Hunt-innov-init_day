@@ -40,6 +40,7 @@ export default function ParticipantPWA() {
   const [errorMsg, setErrorMsg] = useState("");
   const [infoMsg, setInfoMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [customTeamName, setCustomTeamName] = useState("");
 
   // Active dashboard tab (Left: team, Middle: qr, Right: leaderboard)
   const [activeTab, setActiveTab] = useState<"team" | "qr" | "leaderboard">("qr");
@@ -244,6 +245,34 @@ export default function ParticipantPWA() {
       await fetchState();
     } else {
       setErrorMsg(data.error || "Could not start challenge.");
+    }
+  }
+
+  async function handleSetTeamName(e: React.FormEvent) {
+    e.preventDefault();
+    if (!customTeamName.trim()) return;
+    triggerHaptic(25);
+    setErrorMsg("");
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/team/name", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ teamName: customTeamName.trim() }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        triggerHaptic([40, 70, 40]);
+        setCustomTeamName("");
+        setInfoMsg(data.message || "Team name locked in!");
+        await fetchState();
+      } else {
+        setErrorMsg(data.error || "Could not set team name.");
+      }
+    } catch {
+      setErrorMsg("Network error.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -1008,6 +1037,79 @@ export default function ParticipantPWA() {
                   }{" "}
                   of {team.members.length} teammates have voted. The hunt begins
                   automatically once all votes are in!
+                </div>
+              </motion.div>
+            )}
+
+          {/* ===============================================================
+              SCREEN 4B: LEADER CHOOSES TEAM NAME (NAMING)
+             =============================================================== */}
+          {state?.authenticated &&
+            user.isVerified &&
+            team &&
+            team.status === "NAMING" && (
+              <motion.div
+                key="naming-screen"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="space-y-5 py-4"
+              >
+                <div className="p-5 rounded-3xl bg-card border-2 border-primary space-y-3 text-center">
+                  <div className="w-12 h-12 rounded-2xl bg-primary text-primary-foreground mx-auto flex items-center justify-center">
+                    <Crown className="w-6 h-6" />
+                  </div>
+                  {team.leaderId === user.id ? (
+                    <>
+                      <span className="text-[10px] font-extrabold uppercase tracking-widest text-primary block">
+                        You Are Elected Team Leader!
+                      </span>
+                      <h2 className="text-2xl font-black">Name Your Team</h2>
+                      <p className="text-xs text-muted-foreground">
+                        Only you can submit your team&apos;s name. Once submitted, the full app unlocks for all members!
+                      </p>
+                      {errorMsg && (
+                        <div className="p-3 rounded-xl border border-red-500 bg-red-950/30 text-xs font-bold text-left">
+                          {errorMsg}
+                        </div>
+                      )}
+                      <form onSubmit={handleSetTeamName} className="space-y-3 pt-2 text-left">
+                        <input
+                          type="text"
+                          required
+                          minLength={2}
+                          maxLength={32}
+                          placeholder="Enter your custom team name..."
+                          value={customTeamName}
+                          onChange={(e) => setCustomTeamName(e.target.value)}
+                          className="w-full px-4 py-3 rounded-xl bg-background border border-border text-sm font-bold outline-none focus:border-primary"
+                        />
+                        <button
+                          type="submit"
+                          disabled={submitting || customTeamName.trim().length < 2}
+                          className="w-full py-3.5 rounded-xl bg-primary text-primary-foreground text-sm font-extrabold disabled:opacity-50"
+                        >
+                          {submitting ? "Unlocking App..." : "Confirm Name & Unlock App"}
+                        </button>
+                      </form>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-[10px] font-extrabold uppercase tracking-widest text-primary block">
+                        Leader Elected!
+                      </span>
+                      <h2 className="text-xl font-black">
+                        Waiting for Team Name
+                      </h2>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        Your Team Leader (
+                        <strong className="text-foreground">
+                          {team.members?.find((m: any) => m.id === team.leaderId)
+                            ?.name || "Leader"}
+                        </strong>
+                        ) is entering your team name now. The app will unlock automatically!
+                      </p>
+                    </>
+                  )}
                 </div>
               </motion.div>
             )}

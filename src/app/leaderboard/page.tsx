@@ -59,6 +59,8 @@ export default function LiveProjectorLeaderboard() {
   const teams = data?.teams || [];
   const attacks = data?.activeAttacks || [];
   const config = data?.config || {};
+  const waitingUsers = data?.waitingUsers || [];
+  const preGameTeams = data?.preGameTeams || [];
 
   return (
     <div className="min-h-screen bg-background text-foreground p-6 md:p-10 space-y-6">
@@ -74,8 +76,14 @@ export default function LiveProjectorLeaderboard() {
           </h1>
         </div>
         <div className="flex items-center gap-3">
-          <span className="px-3.5 py-1.5 rounded-full border border-border bg-card text-xs font-extrabold uppercase tracking-wider">
-            Final Clue: {config.finalTreasureReleased ? "RELEASED" : "LOCKED"}
+          <span
+            className={`px-3.5 py-1.5 rounded-full border text-xs font-extrabold uppercase tracking-wider ${
+              config.gameStarted
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card text-foreground border-border"
+            }`}
+          >
+            {config.gameStarted ? "Game Live" : "Pre-Game Lobby"}
           </span>
         </div>
       </header>
@@ -142,19 +150,109 @@ export default function LiveProjectorLeaderboard() {
         )}
       </AnimatePresence>
 
-      <div className="rounded-3xl border border-border bg-card overflow-hidden p-3 space-y-2">
-        <div className="grid grid-cols-12 px-4 py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground border-b border-border">
-          <div className="col-span-2">Rank</div>
-          <div className="col-span-7">Team</div>
-          <div className="col-span-3 text-right">Points</div>
-        </div>
+      {!config.gameStarted ? (
+        <div className="space-y-8">
+          {/* Assembled Teams: Team Name | Leader + Members underneath */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-black uppercase tracking-wider flex items-center gap-2">
+                <Users className="w-5 h-5 text-primary" />
+                Teams Formed ({preGameTeams.length})
+              </h2>
+            </div>
+            {preGameTeams.length === 0 ? (
+              <div className="p-8 rounded-3xl border border-dashed border-border bg-card text-center text-sm text-muted-foreground">
+                Waiting for teams to be assembled...
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {preGameTeams.map((t: any) => {
+                  const leader = (t.members || []).find(
+                    (m: any) => m.id === t.leaderId
+                  );
+                  return (
+                    <div
+                      key={t.id}
+                      className="p-5 rounded-3xl bg-card border-2 border-border space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-border pb-2.5">
+                        <div className="text-base font-black tracking-tight flex items-center gap-2 flex-wrap">
+                          <span>{t.name}</span>
+                          <span className="text-primary font-black">|</span>
+                          <span className="text-primary flex items-center gap-1 text-sm">
+                            <Crown className="w-4 h-4 shrink-0" />
+                            {leader ? leader.name : "Picking Leader..."}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        {(t.members || []).length === 0 ? (
+                          <p className="text-xs text-muted-foreground">
+                            No members scanned yet
+                          </p>
+                        ) : (
+                          (t.members || []).map((m: any, idx: number) => (
+                            <div
+                              key={m.id}
+                              className="px-3 py-1.5 rounded-xl bg-background border border-border/60 text-xs font-bold flex items-center justify-between"
+                            >
+                              <span>
+                                {idx + 1}. {m.name}
+                              </span>
+                              {m.id === t.leaderId && (
+                                <span className="text-[10px] font-extrabold uppercase text-primary">
+                                  Leader
+                                </span>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
 
-        {teams.length === 0 ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">
-            Waiting for teams to start the hunt...
+          {/* Verified Players Waiting */}
+          <section className="space-y-3">
+            <h2 className="text-lg font-black uppercase tracking-wider flex items-center gap-2">
+              <Zap className="w-5 h-5 text-primary" />
+              Verified Players Waiting ({waitingUsers.length})
+            </h2>
+            {waitingUsers.length === 0 ? (
+              <div className="p-6 rounded-2xl border border-border bg-card text-center text-xs text-muted-foreground">
+                No unassigned verified players waiting right now.
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
+                {waitingUsers.map((u: any) => (
+                  <div
+                    key={u.id}
+                    className="px-3.5 py-2.5 rounded-2xl bg-card border border-border text-xs font-extrabold truncate text-center"
+                  >
+                    {u.name}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      ) : (
+        <div className="rounded-3xl border border-border bg-card overflow-hidden p-3 space-y-2">
+          <div className="grid grid-cols-12 px-4 py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground border-b border-border">
+            <div className="col-span-2">Rank</div>
+            <div className="col-span-7">Team</div>
+            <div className="col-span-3 text-right">Points</div>
           </div>
-        ) : (
-          <div className="space-y-2">
+
+          {teams.length === 0 ? (
+            <div className="p-8 text-center text-sm text-muted-foreground">
+              Waiting for teams to start the hunt...
+            </div>
+          ) : (
+            <div className="space-y-2">
             <AnimatePresence>
               {teams.map((t: any, idx: number) => {
                 const delta = deltas[t.id];
@@ -256,6 +354,7 @@ export default function LiveProjectorLeaderboard() {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

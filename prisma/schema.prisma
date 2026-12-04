@@ -16,6 +16,7 @@ enum Role {
 enum TeamStatus {
   ASSEMBLING   // Game Master is scanning members' Lobby QR codes into the team
   VOTING       // Team members are voting in-app for their Team Leader
+  NAMING       // Elected Team Leader sets the custom Team Name to unlock the app
   ACTIVE       // Hunting: Parallel Main Tasks, 1-2 Member Side Quests, Team-vs-Team Duels
   READY_FINAL  // All required tasks/points reached; Team Leader Master QR unlocked
   COMPLETED    // Game Master validated Master Team QR; Final Treasure unlocked!
@@ -153,6 +154,7 @@ model GameConfig {
   targetPointsForTreasure     Int     @default(40)
   requireAllMainTasks         Boolean @default(true)
   groupTournamentMode         Boolean @default(false)
+  gameStarted                 Boolean @default(false)
   autoVerifyUsers             Boolean @default(false)
   finalTreasureReleased       Boolean @default(false)
   broadcastMessage            String?

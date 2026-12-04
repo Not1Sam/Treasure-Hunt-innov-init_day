@@ -547,6 +547,25 @@ export default function GameMasterPCDashboard() {
           <button
             onClick={() =>
               adminAction(
+                { action: "TOGGLE_GAME_STARTED" },
+                data?.config?.gameStarted
+                  ? "Switched Leaderboard back to Pre-Game Assembly Lobby."
+                  : "GAME STARTED! Live Leaderboard & Hunt are now active!"
+              )
+            }
+            className={`px-4 py-2 rounded-xl text-xs font-extrabold border ${
+              data?.config?.gameStarted
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-background text-foreground border-primary"
+            }`}
+          >
+            {data?.config?.gameStarted
+              ? "Game: LIVE (Started)"
+              : "Start Game (Pre-Game Lobby)"}
+          </button>
+          <button
+            onClick={() =>
+              adminAction(
                 { action: "TOGGLE_FINAL_RELEASE" },
                 data?.config?.finalTreasureReleased
                   ? "Final Treasure Clue LOCKED."
@@ -586,6 +605,13 @@ export default function GameMasterPCDashboard() {
             className="px-4 py-2 rounded-xl border border-border bg-background text-xs font-extrabold hover:bg-muted"
           >
             Open Projector Leaderboard &rarr;
+          </Link>
+          <Link
+            href="/roulette"
+            target="_blank"
+            className="px-4 py-2 rounded-xl border border-primary bg-background text-xs font-extrabold hover:bg-primary hover:text-primary-foreground transition"
+          >
+            Open Team Roulette &rarr;
           </Link>
         </div>
 

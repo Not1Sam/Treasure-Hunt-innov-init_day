@@ -98,7 +98,7 @@ export async function POST(req: Request) {
         where: { id: user.team.id },
         data: {
           leaderId: winnerId,
-          status: "ACTIVE",
+          status: "NAMING",
         },
       });
     }

@@ -526,6 +526,19 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, finalTreasureReleased: nextVal });
     }
 
+    if (action === "TOGGLE_GAME_STARTED") {
+      const current = await prisma.gameConfig.findUnique({
+        where: { id: "singleton" },
+      });
+      const nextVal = !(current?.gameStarted ?? false);
+      await prisma.gameConfig.upsert({
+        where: { id: "singleton" },
+        update: { gameStarted: nextVal },
+        create: { id: "singleton", gameStarted: nextVal },
+      });
+      return NextResponse.json({ ok: true, gameStarted: nextVal });
+    }
+
     if (action === "TOGGLE_GROUP_TOURNAMENT_MODE") {
       const current = await prisma.gameConfig.findUnique({
         where: { id: "singleton" },
