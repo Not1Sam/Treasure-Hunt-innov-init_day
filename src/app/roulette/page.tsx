@@ -331,7 +331,7 @@ export default function TeamRoulettePage() {
             onClick={handleNextTeam}
             className="w-full py-3.5 rounded-2xl border-2 border-primary bg-background hover:bg-primary hover:text-primary-foreground text-xs font-extrabold flex items-center justify-center gap-2 transition disabled:opacity-40"
           >
-            Next Team (Clear Panel) <ArrowRight className="w-4 h-4" />
+            Next Team <ArrowRight className="w-4 h-4" />
           </button>
         </aside>
       </div>
