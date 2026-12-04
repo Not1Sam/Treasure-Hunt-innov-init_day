@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
-import { Sparkles, Users, RotateCcw, ArrowRight, Trophy } from "lucide-react";
+import { Sparkles, Users, RotateCcw, Trophy } from "lucide-react";
 
 interface WaitingUser {
   id: string;
@@ -23,7 +23,6 @@ export default function TeamRoulettePage() {
   const [teamSize, setTeamSize] = useState(5);
   const [spinning, setSpinning] = useState(false);
   const [rotationDeg, setRotationDeg] = useState(0);
-  const [lastPicked, setLastPicked] = useState<WaitingUser | null>(null);
   const [teamCounter, setTeamCounter] = useState(1);
   const [pickingSequence, setPickingSequence] = useState(false);
 
@@ -61,7 +60,6 @@ export default function TeamRoulettePage() {
     if (activeTeam.length >= teamSize) {
       if (wheelPool.length === 0) return;
       setCurrentTeamPicked([]);
-      setLastPicked(null);
       setTeamCounter((c) => c + 1);
       activeTeam = [];
     }
@@ -77,7 +75,6 @@ export default function TeamRoulettePage() {
     for (let step = 0; step < needed; step++) {
       if (runIdRef.current !== myRunId || localPool.length === 0) break;
 
-      setLastPicked(null);
       const count = localPool.length;
       const winnerIndex = Math.floor(Math.random() * count);
       const winner = localPool[winnerIndex];
@@ -101,7 +98,6 @@ export default function TeamRoulettePage() {
         if (runIdRef.current !== myRunId) break;
       }
 
-      setLastPicked(winner);
       setPickedIds((prev) => [...prev, winner.id]);
       setCurrentTeamPicked((prev) => [...prev, winner]);
       localPool = localPool.filter((u) => u.id !== winner.id);
@@ -117,15 +113,6 @@ export default function TeamRoulettePage() {
     }
   }
 
-  function handleNextTeam() {
-    runIdRef.current++;
-    setSpinning(false);
-    setPickingSequence(false);
-    setCurrentTeamPicked([]);
-    setLastPicked(null);
-    setTeamCounter((c) => c + 1);
-  }
-
   function handleResetWheel() {
     runIdRef.current++;
     setSpinning(false);
@@ -134,7 +121,6 @@ export default function TeamRoulettePage() {
     setRotationDeg(0);
     setPickedIds([]);
     setCurrentTeamPicked([]);
-    setLastPicked(null);
     setTeamCounter(1);
     loadWaiting();
   }
@@ -304,15 +290,6 @@ export default function TeamRoulettePage() {
                 : `Pick Team ${teamCounter}`}
             </button>
           </div>
-
-          {lastPicked && (
-            <div className="px-5 py-3 rounded-2xl bg-card border-2 border-primary text-center animate-bounce">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-primary block">
-                Picked!
-              </span>
-              <span className="text-xl font-black">{lastPicked.name}</span>
-            </div>
-          )}
         </div>
 
         {/* Right: Picked Team Members Sidebar */}
@@ -355,27 +332,7 @@ export default function TeamRoulettePage() {
                 ))}
               </div>
             )}
-
-            {currentTeamPicked.length >= teamSize && (
-              <div className="p-4 rounded-2xl bg-primary/15 border border-primary text-xs font-bold space-y-1">
-                <p className="text-sm font-black text-primary">
-                  Team {teamCounter} Ready!
-                </p>
-                <p>
-                  All {teamSize} players stand up and head to a Staff member to scan your QR codes!
-                </p>
-              </div>
-            )}
           </div>
-
-          <button
-            type="button"
-            disabled={currentTeamPicked.length === 0 || spinning || pickingSequence}
-            onClick={handleNextTeam}
-            className="w-full py-3.5 rounded-2xl border-2 border-primary bg-background hover:bg-primary hover:text-primary-foreground text-xs font-extrabold flex items-center justify-center gap-2 transition disabled:opacity-40"
-          >
-            Next Team <ArrowRight className="w-4 h-4" />
-          </button>
         </aside>
       </div>
     </div>
