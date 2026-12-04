@@ -352,8 +352,7 @@ export default function StaffScannerPage() {
       <header className="px-4 py-3.5 border-b border-border flex items-center justify-between bg-background/95 backdrop-blur">
         <div>
           <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block">
-            {user.role.replace("_", " ")} •{" "}
-            {process.env.NEXT_PUBLIC_APP_VERSION || "v1"}
+            {user.role.replace("_", " ")}
           </span>
           <h1 className="text-sm font-extrabold">Staff Portal</h1>
         </div>

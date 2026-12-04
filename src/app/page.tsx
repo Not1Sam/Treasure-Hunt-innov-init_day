@@ -650,9 +650,6 @@ export default function ParticipantPWA() {
             <span className="truncate">
               {config.organizationName || "Placeholder Organization"}
             </span>
-            <span className="px-1.5 py-0.2 rounded bg-card border border-border text-[9px] font-mono shrink-0">
-              {process.env.NEXT_PUBLIC_APP_VERSION || "v1"}
-            </span>
           </span>
           <h1 className="text-base font-bold tracking-tight truncate">
             {team ? `Team ${team.name}` : config.eventTitle || "Treasure Hunt"}

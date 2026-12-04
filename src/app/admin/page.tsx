@@ -17,6 +17,8 @@ import {
   Compass,
   LogOut,
   Pencil,
+  Dices,
+  ExternalLink,
 } from "lucide-react";
 
 type AdminTab = "TEAMS" | "QUESTS" | "TREASURE" | "DUELS_CONFIG" | "USERS";
@@ -355,8 +357,7 @@ export default function GameMasterPCDashboard() {
               <Lock className="w-6 h-6" />
             </div>
             <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-              Protected by .env Credentials •{" "}
-              {process.env.NEXT_PUBLIC_APP_VERSION || "v1"}
+              Admin Access
             </span>
             <h1 className="text-2xl font-black">Admin Command Center</h1>
             <p className="text-xs text-muted-foreground">
@@ -453,9 +454,6 @@ export default function GameMasterPCDashboard() {
         <div className="min-w-0">
           <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
             <span className="truncate">{organizationName || "Placeholder Organization"}</span>
-            <span className="px-2 py-0.5 rounded-md bg-card border border-border font-mono text-[10px] sm:text-[11px] shrink-0">
-              {process.env.NEXT_PUBLIC_APP_VERSION || "v1"}
-            </span>
           </span>
           <h1 className="text-xl sm:text-3xl font-black tracking-tight mt-1">
             Game Master Admin Command Center
@@ -486,6 +484,22 @@ export default function GameMasterPCDashboard() {
             Group Bracket (4/grp):{" "}
             {data?.config?.groupTournamentMode ? "ON (15/10/5/0)" : "OFF (15/5)"}
           </button>
+          <Link
+            href="/leaderboard"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-2 rounded-xl border border-border bg-card hover:bg-muted text-xs font-bold flex items-center gap-1.5"
+          >
+            <Trophy className="w-3.5 h-3.5 text-amber-400" /> Scoreboard <ExternalLink className="w-3 h-3 opacity-60" />
+          </Link>
+          <Link
+            href="/roulette"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-2 rounded-xl border border-border bg-card hover:bg-muted text-xs font-bold flex items-center gap-1.5"
+          >
+            <Dices className="w-3.5 h-3.5 text-emerald-400" /> Roulette <ExternalLink className="w-3 h-3 opacity-60" />
+          </Link>
           <Link
             href="/staff"
             className="px-3 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5"
