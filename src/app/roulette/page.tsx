@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import { Sparkles, Users, RotateCcw, ArrowRight, Trophy } from "lucide-react";
 
@@ -25,6 +25,10 @@ export default function TeamRoulettePage() {
   const [rotationDeg, setRotationDeg] = useState(0);
   const [lastPicked, setLastPicked] = useState<WaitingUser | null>(null);
   const [teamCounter, setTeamCounter] = useState(1);
+  const [pickingSequence, setPickingSequence] = useState(false);
+
+  const runIdRef = useRef(0);
+  const rotationRef = useRef(0);
 
   const loadWaiting = useCallback(async () => {
     try {
@@ -48,43 +52,86 @@ export default function TeamRoulettePage() {
     return serverUsers.filter((u) => !pickedSet.has(u.id));
   }, [serverUsers, pickedIds]);
 
-  function handleSpin() {
-    if (spinning || wheelPool.length === 0) return;
-    if (currentTeamPicked.length >= teamSize) return;
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-    setSpinning(true);
-    setLastPicked(null);
+  async function handlePickTeam() {
+    if (pickingSequence || spinning) return;
 
-    const n = wheelPool.length;
-    const winnerIndex = Math.floor(Math.random() * n);
-    const winner = wheelPool[winnerIndex];
-    const sliceAngle = 360 / n;
-    // Pointer is at top (270deg in SVG standard where 0deg is 3 o'clock, or we draw starting at -90deg so 0deg is top)
-    // We draw slice i centered at (i + 0.5) * sliceAngle clockwise from top (0deg).
-    // To bring that slice center to top (0deg mod 360), wheel rotation mod 360 must equal 360 - (winnerIndex + 0.5) * sliceAngle.
-    const targetMod = (360 - (winnerIndex + 0.5) * sliceAngle + 360) % 360;
-    const currentMod = ((rotationDeg % 360) + 360) % 360;
-    const delta = (targetMod - currentMod + 360) % 360;
-    const extraSpins = 360 * 6;
-    const nextDeg = rotationDeg + extraSpins + delta;
+    let activeTeam = currentTeamPicked;
+    if (activeTeam.length >= teamSize) {
+      if (wheelPool.length === 0) return;
+      setCurrentTeamPicked([]);
+      setLastPicked(null);
+      setTeamCounter((c) => c + 1);
+      activeTeam = [];
+    }
 
-    setRotationDeg(nextDeg);
+    const needed = Math.min(teamSize - activeTeam.length, wheelPool.length);
+    if (needed <= 0) return;
 
-    setTimeout(() => {
-      setSpinning(false);
+    const myRunId = ++runIdRef.current;
+    setPickingSequence(true);
+
+    let localPool = [...wheelPool];
+
+    for (let step = 0; step < needed; step++) {
+      if (runIdRef.current !== myRunId || localPool.length === 0) break;
+
+      setLastPicked(null);
+      const count = localPool.length;
+      const winnerIndex = Math.floor(Math.random() * count);
+      const winner = localPool[winnerIndex];
+
+      if (count > 1) {
+        const sliceAngle = 360 / count;
+        const targetMod = (360 - (winnerIndex + 0.5) * sliceAngle + 360) % 360;
+        const currentMod = ((rotationRef.current % 360) + 360) % 360;
+        const delta = (targetMod - currentMod + 360) % 360;
+        const nextDeg = rotationRef.current + 360 * 4 + delta;
+
+        rotationRef.current = nextDeg;
+        setSpinning(true);
+        setRotationDeg(nextDeg);
+
+        await sleep(1900);
+        if (runIdRef.current !== myRunId) break;
+        setSpinning(false);
+      } else {
+        await sleep(500);
+        if (runIdRef.current !== myRunId) break;
+      }
+
       setLastPicked(winner);
       setPickedIds((prev) => [...prev, winner.id]);
       setCurrentTeamPicked((prev) => [...prev, winner]);
-    }, 3600);
+      localPool = localPool.filter((u) => u.id !== winner.id);
+
+      if (step < needed - 1) {
+        await sleep(600);
+      }
+    }
+
+    if (runIdRef.current === myRunId) {
+      setSpinning(false);
+      setPickingSequence(false);
+    }
   }
 
   function handleNextTeam() {
+    runIdRef.current++;
+    setSpinning(false);
+    setPickingSequence(false);
     setCurrentTeamPicked([]);
     setLastPicked(null);
     setTeamCounter((c) => c + 1);
   }
 
   function handleResetWheel() {
+    runIdRef.current++;
+    setSpinning(false);
+    setPickingSequence(false);
+    rotationRef.current = 0;
+    setRotationDeg(0);
     setPickedIds([]);
     setCurrentTeamPicked([]);
     setLastPicked(null);
@@ -179,7 +226,7 @@ export default function TeamRoulettePage() {
                 style={{
                   transform: `rotate(${rotationDeg}deg)`,
                   transition: spinning
-                    ? "transform 3.5s cubic-bezier(0.15, 0.85, 0.2, 1)"
+                    ? "transform 1.8s cubic-bezier(0.15, 0.85, 0.2, 1)"
                     : "none",
                 }}
               >
@@ -246,19 +293,15 @@ export default function TeamRoulettePage() {
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
-              disabled={
-                spinning ||
-                wheelPool.length === 0 ||
-                currentTeamPicked.length >= teamSize
-              }
-              onClick={handleSpin}
+              disabled={pickingSequence || spinning || wheelPool.length === 0}
+              onClick={handlePickTeam}
               className="px-8 py-4 rounded-2xl bg-primary text-primary-foreground text-base font-black uppercase tracking-wider shadow-lg hover:opacity-95 active:scale-95 transition disabled:opacity-40"
             >
-              {spinning
-                ? "Spinning..."
+              {pickingSequence
+                ? `Picking Team ${teamCounter} (${currentTeamPicked.length}/${teamSize})...`
                 : currentTeamPicked.length >= teamSize
-                ? `Team ${teamCounter} Full (${teamSize}/${teamSize})`
-                : `Choose Player (${currentTeamPicked.length + 1}/${teamSize})`}
+                ? `Pick Team ${teamCounter + 1}`
+                : `Pick Team ${teamCounter}`}
             </button>
           </div>
 
@@ -291,7 +334,7 @@ export default function TeamRoulettePage() {
 
             {currentTeamPicked.length === 0 ? (
               <div className="p-8 rounded-2xl border border-dashed border-border text-center text-xs text-muted-foreground">
-                Click <strong>Choose Player</strong> to spin the roulette and pick the first member!
+                Click <strong>Pick Team {teamCounter}</strong> to spin the roulette and auto-pick {teamSize} members!
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -327,7 +370,7 @@ export default function TeamRoulettePage() {
 
           <button
             type="button"
-            disabled={currentTeamPicked.length === 0 || spinning}
+            disabled={currentTeamPicked.length === 0 || spinning || pickingSequence}
             onClick={handleNextTeam}
             className="w-full py-3.5 rounded-2xl border-2 border-primary bg-background hover:bg-primary hover:text-primary-foreground text-xs font-extrabold flex items-center justify-center gap-2 transition disabled:opacity-40"
           >
