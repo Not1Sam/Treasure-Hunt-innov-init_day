@@ -751,7 +751,7 @@ export default function ParticipantPWA() {
                     <input
                       type="text"
                       required
-                      placeholder="Placeholder Student Name"
+                      placeholder="Your Full Name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       className="w-full px-4 py-3.5 rounded-xl bg-card border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
@@ -774,6 +774,12 @@ export default function ParticipantPWA() {
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full px-4 py-3.5 rounded-xl bg-card border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   />
+                  {authMode === "register" && (
+                    <p className="text-[11px] text-muted-foreground leading-snug">
+                      Use a personal email (e.g. Gmail). Avoid Outlook /{" "}
+                      <code>@emsi-edu.ma</code> if possible as Outlook may block verification codes (an Admin can verify you manually if needed).
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">

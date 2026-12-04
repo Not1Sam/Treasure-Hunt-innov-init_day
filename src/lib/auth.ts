@@ -45,19 +45,6 @@ export async function getServerSession(): Promise<SessionPayload | null> {
 }
 
 export function isValidEmsiEmail(email: string): boolean {
-  const rawAllowed = (process.env.ALLOWED_EMAIL_DOMAIN || "*").trim().toLowerCase();
   const normalized = email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
-    return false;
-  }
-  if (!rawAllowed || rawAllowed === "*" || rawAllowed === "any") {
-    return true;
-  }
-  const domains = rawAllowed
-    .split(",")
-    .map((d) => d.trim())
-    .filter(Boolean);
-  return domains.some(
-    (d) => normalized.endsWith(`@${d}`) && normalized.length > d.length + 1
-  );
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized);
 }
