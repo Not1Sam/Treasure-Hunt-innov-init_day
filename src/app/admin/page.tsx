@@ -37,6 +37,11 @@ export default function GameMasterPCDashboard() {
   // Create Team form
   const [newTeamName, setNewTeamName] = useState("");
 
+  // Create Staff form
+  const [newStaffName, setNewStaffName] = useState("");
+  const [newStaffEmail, setNewStaffEmail] = useState("");
+  const [newStaffPassword, setNewStaffPassword] = useState("");
+
   // New Quest form
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -2223,7 +2228,69 @@ export default function GameMasterPCDashboard() {
           TAB 4: USERS & STAFF ROLES DIRECTORY
          ===================================================================== */}
       {activeTab === "USERS" && (
-        <section className="space-y-3">
+        <section className="space-y-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await adminAction(
+                {
+                  action: "CREATE_STAFF_ACCOUNT",
+                  name: newStaffName,
+                  email: newStaffEmail,
+                  password: newStaffPassword,
+                },
+                `Created Staff account for ${newStaffEmail.trim().toLowerCase()}!`
+              );
+              setNewStaffName("");
+              setNewStaffEmail("");
+              setNewStaffPassword("");
+            }}
+            className="p-4 rounded-2xl border border-border bg-card space-y-3"
+          >
+            <div>
+              <h3 className="text-xs font-extrabold uppercase tracking-wider">
+                Create Staff Account
+              </h3>
+              <p className="text-[11px] text-muted-foreground">
+                Staff accounts are auto-verified and can sign in immediately on the Staff Portal (/staff).
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+              <input
+                type="text"
+                required
+                placeholder="Staff Full Name"
+                value={newStaffName}
+                onChange={(e) => setNewStaffName(e.target.value)}
+                className="px-3.5 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
+              />
+              <input
+                type="email"
+                required
+                autoCapitalize="none"
+                placeholder="staff@gmail.com"
+                value={newStaffEmail}
+                onChange={(e) => setNewStaffEmail(e.target.value)}
+                className="px-3.5 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
+              />
+              <input
+                type="password"
+                required
+                minLength={6}
+                placeholder="Password (min 6 chars)"
+                value={newStaffPassword}
+                onChange={(e) => setNewStaffPassword(e.target.value)}
+                className="px-3.5 py-2.5 rounded-xl bg-background border border-border text-xs font-bold"
+              />
+              <button
+                type="submit"
+                className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold flex items-center justify-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" /> Create Staff
+              </button>
+            </div>
+          </form>
+
           <div className="p-4 rounded-2xl border border-border bg-card flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-xs font-extrabold uppercase tracking-wider">
