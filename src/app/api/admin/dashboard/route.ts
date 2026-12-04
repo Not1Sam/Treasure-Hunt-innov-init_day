@@ -23,6 +23,7 @@ export async function GET() {
       treasureSteps,
       ransomwareWords,
       ransomwareAttacks,
+      easterEggs,
     ] = await Promise.all([
       prisma.team.findMany({
         include: {
@@ -79,7 +80,14 @@ export async function GET() {
         orderBy: { createdAt: "desc" },
         take: 40,
       }),
+      prisma.easterEggQR.findMany({
+        orderBy: { createdAt: "desc" },
+      }),
     ]);
+
+    const appBaseUrl = (
+      process.env.NEXT_PUBLIC_APP_URL || "https://hunt.bungus.fyi"
+    ).replace(/\/$/, "");
 
     const questsWithQr = quests.map((q) => ({
       ...q,
@@ -88,7 +96,20 @@ export async function GET() {
 
     const treasureStepsWithQr = treasureSteps.map((s) => ({
       ...s,
-      treasureQrToken: signQRToken("TREASURE_STEP", s.id, s.qrSecret),
+      treasureQrToken: `${appBaseUrl}/q/${signQRToken(
+        "TREASURE_STEP",
+        s.id,
+        s.qrSecret
+      )}`,
+    }));
+
+    const easterEggsWithQr = easterEggs.map((e) => ({
+      ...e,
+      eggQrToken: `${appBaseUrl}/q/${signQRToken(
+        "EASTER_EGG",
+        e.id,
+        e.qrSecret
+      )}`,
     }));
 
     return NextResponse.json({
@@ -98,6 +119,7 @@ export async function GET() {
       duels,
       config,
       treasureSteps: treasureStepsWithQr,
+      easterEggs: easterEggsWithQr,
       ransomwareWords,
       ransomwareAttacks,
     });
@@ -348,6 +370,63 @@ export async function POST(req: Request) {
     if (action === "DELETE_TREASURE_STEP") {
       await prisma.treasureStep.delete({
         where: { id: body.stepId },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    // -------------------------------------------------------------------------
+    // CAMPUS TROLL / EASTER EGG QRs (404 ON REGULAR CAMERA, IN-APP ONLY)
+    // -------------------------------------------------------------------------
+    if (action === "CREATE_EASTER_EGG") {
+      const title = String(body.title || "Campus Troll QR").trim();
+      const trollMessage = String(
+        body.trollMessage || "Nice try! That was a decoy QR — keep hunting!"
+      ).trim();
+      const locationNote = body.locationNote
+        ? String(body.locationNote).trim()
+        : null;
+      const created = await prisma.easterEggQR.create({
+        data: { title, trollMessage, locationNote },
+      });
+      const appBaseUrl = (
+        process.env.NEXT_PUBLIC_APP_URL || "https://hunt.bungus.fyi"
+      ).replace(/\/$/, "");
+      return NextResponse.json({
+        ok: true,
+        easterEgg: {
+          ...created,
+          eggQrToken: `${appBaseUrl}/q/${signQRToken(
+            "EASTER_EGG",
+            created.id,
+            created.qrSecret
+          )}`,
+        },
+      });
+    }
+
+    if (action === "UPDATE_EASTER_EGG") {
+      const updated = await prisma.easterEggQR.update({
+        where: { id: body.eggId },
+        data: {
+          title: body.title ? String(body.title).trim() : undefined,
+          trollMessage:
+            body.trollMessage !== undefined
+              ? String(body.trollMessage).trim()
+              : undefined,
+          locationNote:
+            body.locationNote !== undefined
+              ? String(body.locationNote).trim() || null
+              : undefined,
+          isActive:
+            body.isActive !== undefined ? Boolean(body.isActive) : undefined,
+        },
+      });
+      return NextResponse.json({ ok: true, easterEgg: updated });
+    }
+
+    if (action === "DELETE_EASTER_EGG") {
+      await prisma.easterEggQR.delete({
+        where: { id: body.eggId },
       });
       return NextResponse.json({ ok: true });
     }

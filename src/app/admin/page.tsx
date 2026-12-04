@@ -57,6 +57,13 @@ export default function GameMasterPCDashboard() {
   const [selectedTreasureStep, setSelectedTreasureStep] = useState<any>(null);
   const [editingTreasureStep, setEditingTreasureStep] = useState<any>(null);
 
+  // Campus Troll / Easter Egg QRs
+  const [eggTitle, setEggTitle] = useState("");
+  const [eggMessage, setEggMessage] = useState("");
+  const [eggLocation, setEggLocation] = useState("");
+  const [selectedEgg, setSelectedEgg] = useState<any>(null);
+  const [editingEgg, setEditingEgg] = useState<any>(null);
+
   // Dynamic Event & Challenge Config form (100% Placeholder-driven)
   const [organizationName, setOrganizationName] = useState("");
   const [eventTitle, setEventTitle] = useState("");
@@ -583,7 +590,8 @@ export default function GameMasterPCDashboard() {
               : "bg-card border border-border text-muted-foreground"
           }`}
         >
-          <QrCode className="w-4 h-4" /> Finale Clues ({data?.treasureSteps?.length || 0})
+          <QrCode className="w-4 h-4" /> Golden Ticket &amp; Troll QRs (
+          {(data?.treasureSteps?.length || 0) + (data?.easterEggs?.length || 0)})
         </button>
         <button
           onClick={() => setActiveTab("DUELS_CONFIG")}
@@ -1478,6 +1486,10 @@ export default function GameMasterPCDashboard() {
                   />
                 </div>
 
+                <p className="text-[11px] font-bold text-muted-foreground">
+                  404-Guarded: Regular phone cameras open a 404 page. Only the RI Hunt app unlocks the Golden Ticket!
+                </p>
+
                 <code className="block w-full p-2.5 rounded-lg bg-background border border-border text-[10px] break-all">
                   {selectedTreasureStep.treasureQrToken}
                 </code>
@@ -1499,6 +1511,288 @@ export default function GameMasterPCDashboard() {
                     className="flex-1 py-2.5 rounded-xl border border-border bg-background text-xs font-bold"
                   >
                     Copy Code
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CAMPUS TROLL / EASTER EGG QRs */}
+          <div className="lg:col-span-3 pt-6 border-t border-border grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await adminAction(
+                  {
+                    action: "CREATE_EASTER_EGG",
+                    title: eggTitle,
+                    trollMessage: eggMessage,
+                    locationNote: eggLocation,
+                  },
+                  `Generated Troll / Easter Egg QR "${eggTitle}"!`
+                );
+                setEggTitle("");
+                setEggMessage("");
+                setEggLocation("");
+              }}
+              className="p-5 sm:p-6 rounded-2xl bg-card border border-border space-y-3 h-fit"
+            >
+              <div>
+                <h3 className="text-lg font-extrabold flex items-center gap-2">
+                  <QrCode className="w-5 h-5" /> Add Troll / Easter Egg QR
+                </h3>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Print and hide these around campus. Regular phone cameras hit a 404 page; only the RI Hunt app reveals your troll message!
+                </p>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground">
+                  QR Label
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Cafeteria Decoy #1"
+                  value={eggTitle}
+                  onChange={(e) => setEggTitle(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground">
+                  Troll / Easter Egg Message (Shown in App)
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  placeholder="e.g. Nice try! Not the Golden Ticket — check near Building B!"
+                  value={eggMessage}
+                  onChange={(e) => setEggMessage(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground">
+                  Campus Location Note (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Behind vending machine"
+                  value={eggLocation}
+                  onChange={(e) => setEggLocation(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold"
+              >
+                Generate 404-Guarded Troll QR
+              </button>
+            </form>
+
+            <div className="lg:col-span-2 space-y-3">
+              {(data?.easterEggs || []).length === 0 ? (
+                <div className="p-6 rounded-2xl bg-card border border-border text-xs text-muted-foreground">
+                  No Troll / Easter Egg QRs created yet. Add one on the left to generate printable 404-guarded QRs.
+                </div>
+              ) : (
+                (data?.easterEggs || []).map((egg: any) => (
+                  <div
+                    key={egg.id}
+                    className="p-4 rounded-2xl bg-card border border-border space-y-2"
+                  >
+                    {editingEgg && editingEgg.id === egg.id ? (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          if (!editingEgg) return;
+                          await adminAction(
+                            {
+                              action: "UPDATE_EASTER_EGG",
+                              eggId: egg.id,
+                              title: editingEgg.title,
+                              trollMessage: editingEgg.trollMessage,
+                              locationNote: editingEgg.locationNote,
+                            },
+                            `Updated "${editingEgg.title}"`
+                          );
+                          setEditingEgg(null);
+                        }}
+                        className="space-y-2"
+                      >
+                        <input
+                          type="text"
+                          required
+                          value={editingEgg.title}
+                          onChange={(e) =>
+                            setEditingEgg((prev: any) =>
+                              prev ? { ...prev, title: e.target.value } : null
+                            )
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                        />
+                        <textarea
+                          rows={2}
+                          required
+                          value={editingEgg.trollMessage}
+                          onChange={(e) =>
+                            setEditingEgg((prev: any) =>
+                              prev
+                                ? { ...prev, trollMessage: e.target.value }
+                                : null
+                            )
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Location note"
+                          value={editingEgg.locationNote || ""}
+                          onChange={(e) =>
+                            setEditingEgg((prev: any) =>
+                              prev
+                                ? { ...prev, locationNote: e.target.value }
+                                : null
+                            )
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            type="submit"
+                            className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-bold"
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingEgg(null)}
+                            className="px-3 py-1.5 rounded-lg border border-border text-xs font-bold"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="space-y-1 max-w-xl">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-muted">
+                              Troll / Easter Egg
+                            </span>
+                            <span className="text-[10px] font-bold text-muted-foreground">
+                              Scans: {egg.scanCount ?? 0}
+                            </span>
+                          </div>
+                          <h4 className="text-sm font-extrabold">{egg.title}</h4>
+                          <p className="text-xs text-muted-foreground">
+                            &ldquo;{egg.trollMessage}&rdquo;
+                          </p>
+                          {egg.locationNote && (
+                            <p className="text-[11px] font-semibold text-muted-foreground">
+                              Location: {egg.locationNote}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingEgg(egg)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold border border-border bg-background hover:bg-muted"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedEgg(egg)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold border border-border bg-background hover:bg-muted flex items-center gap-1"
+                          >
+                            <QrCode className="w-3.5 h-3.5" />
+                            Show QR
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              adminAction(
+                                { action: "DELETE_EASTER_EGG", eggId: egg.id },
+                                `Deleted "${egg.title}"`
+                              )
+                            }
+                            className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {selectedEgg && (
+            <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="w-full max-w-md rounded-2xl bg-card border-2 border-primary p-6 space-y-4 shadow-xl">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                      404-Guarded Campus Troll QR
+                    </p>
+                    <h3 className="text-lg font-black mt-0.5">
+                      {selectedEgg.title}
+                    </h3>
+                    {selectedEgg.locationNote && (
+                      <p className="text-xs text-muted-foreground">
+                        Stick at:{" "}
+                        <span className="font-bold text-foreground">
+                          {selectedEgg.locationNote}
+                        </span>
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => setSelectedEgg(null)}
+                    className="px-2.5 py-1 rounded-lg border border-border text-xs font-bold"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <div className="bg-white p-5 rounded-xl flex items-center justify-center border border-border">
+                  <QRCodeSVG
+                    value={selectedEgg.eggQrToken || ""}
+                    size={220}
+                    level="M"
+                  />
+                </div>
+
+                <p className="text-[11px] font-bold text-muted-foreground">
+                  Scanning with a regular phone camera opens a 404 page. Scanning in the RI Hunt app reveals: &ldquo;{selectedEgg.trollMessage}&rdquo;
+                </p>
+
+                <code className="block w-full p-2.5 rounded-lg bg-background border border-border text-[10px] break-all">
+                  {selectedEgg.eggQrToken}
+                </code>
+
+                <div className="flex gap-2 pt-1">
+                  <button
+                    onClick={() => window.print()}
+                    className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
+                  >
+                    Print QR
+                  </button>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard?.writeText(
+                        selectedEgg.eggQrToken || ""
+                      );
+                      setStatusMsg("Copied Troll QR URL to clipboard.");
+                    }}
+                    className="flex-1 py-2.5 rounded-xl border border-border bg-background text-xs font-bold"
+                  >
+                    Copy URL
                   </button>
                 </div>
               </div>

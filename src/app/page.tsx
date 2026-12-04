@@ -72,6 +72,14 @@ export default function ParticipantPWA() {
   const [treasureAnswerInput, setTreasureAnswerInput] = useState("");
   const treasureScannerRef = useRef<any>(null);
 
+  // Campus QR (Golden Ticket / Easter Egg) scanner state
+  const [campusCameraActive, setCampusCameraActive] = useState(false);
+  const campusScannerRef = useRef<any>(null);
+  const [trollPopup, setTrollPopup] = useState<{
+    title: string;
+    message: string;
+  } | null>(null);
+
   // Ransomware Attack state
   const [ransomTargetId, setRansomTargetId] = useState("");
   const [ransomCypher, setRansomCypher] = useState<"CAESAR" | "REVERSE" | "A1Z26">("CAESAR");
@@ -343,11 +351,19 @@ export default function ParticipantPWA() {
         });
         const data = await res.json();
         if (res.ok) {
-          triggerHaptic([50, 70, 90]);
-          setInfoMsg(data.message || "Clue unlocked!");
-          setTreasureTokenInput("");
-          setTreasureAnswerInput("");
-          await fetchState();
+          if (data.kind === "EASTER_EGG") {
+            triggerHaptic([60, 40, 60]);
+            setTrollPopup({
+              title: data.title || "Easter Egg!",
+              message: data.message || "Nice try!",
+            });
+          } else {
+            triggerHaptic([50, 70, 90]);
+            setInfoMsg(data.message || "Clue unlocked!");
+            setTreasureTokenInput("");
+            setTreasureAnswerInput("");
+            await fetchState();
+          }
         } else {
           setErrorMsg(data.error || "Could not verify Treasure clue.");
         }
@@ -408,6 +424,91 @@ export default function ParticipantPWA() {
       }
     };
   }, [treasureCameraActive, handleScanTreasureStep]);
+
+  const handleScanCampusQr = useCallback(
+    async (qrToken: string) => {
+      setErrorMsg("");
+      setInfoMsg("");
+      setSubmitting(true);
+      try {
+        const res = await fetch("/api/team/scan-campus-qr", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ qrToken }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          if (data.kind === "EASTER_EGG") {
+            triggerHaptic([60, 40, 60]);
+            setTrollPopup({
+              title: data.title || "Easter Egg!",
+              message: data.message || "Nice try!",
+            });
+          } else {
+            triggerHaptic([50, 70, 120]);
+            setInfoMsg(data.message || "Golden Ticket verified!");
+            await fetchState();
+          }
+        } else {
+          setErrorMsg(data.error || "Could not verify QR code.");
+        }
+      } catch {
+        setErrorMsg("Network error while verifying Campus QR.");
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [fetchState]
+  );
+
+  useEffect(() => {
+    if (!campusCameraActive) {
+      if (campusScannerRef.current) {
+        campusScannerRef.current.stop().catch(() => {});
+        campusScannerRef.current = null;
+      }
+      return;
+    }
+
+    let cancelled = false;
+    async function startCampusScanner() {
+      try {
+        const { Html5Qrcode } = await import("html5-qrcode");
+        if (cancelled) return;
+        const qr = new Html5Qrcode("participant-campus-reader");
+        campusScannerRef.current = qr;
+        await qr.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          async (decodedText: string) => {
+            triggerHaptic([40, 60, 80]);
+            await qr.stop().catch(() => {});
+            campusScannerRef.current = null;
+            setCampusCameraActive(false);
+            await handleScanCampusQr(decodedText);
+          },
+          () => {}
+        );
+        setTimeout(() => {
+          document
+            .getElementById("participant-campus-reader")
+            ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 150);
+      } catch {
+        setErrorMsg("Camera unavailable on this device.");
+        setCampusCameraActive(false);
+      }
+    }
+    startCampusScanner();
+
+    return () => {
+      cancelled = true;
+      if (campusScannerRef.current) {
+        campusScannerRef.current.stop().catch(() => {});
+        campusScannerRef.current = null;
+      }
+    };
+  }, [campusCameraActive, handleScanCampusQr]);
 
   const user = state?.user;
   const team = state?.team;
@@ -1299,6 +1400,43 @@ export default function ParticipantPWA() {
                         />
                       </div>
                     </div>
+
+                    {/* Campus QR Scanner (Golden Ticket & Easter Eggs) */}
+                    <div className="p-4 rounded-3xl bg-card border border-border space-y-3 text-left">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="text-[10px] font-extrabold uppercase tracking-widest text-muted-foreground">
+                            In-App Scanner Only
+                          </span>
+                          <h4 className="text-sm font-extrabold">
+                            Scan Campus QR
+                          </h4>
+                          <p className="text-[11px] text-muted-foreground">
+                            Found a Golden Ticket or hidden QR on campus? Scan it here!
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic(15);
+                            setCampusCameraActive(!campusCameraActive);
+                          }}
+                          className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold flex items-center gap-1.5 shrink-0"
+                        >
+                          <Camera className="w-3.5 h-3.5" />
+                          {campusCameraActive ? "Stop" : "Open Camera"}
+                        </button>
+                      </div>
+
+                      {campusCameraActive && (
+                        <div className="rounded-2xl overflow-hidden border border-border bg-background">
+                          <div
+                            id="participant-campus-reader"
+                            className="w-full"
+                          />
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -1478,6 +1616,39 @@ export default function ParticipantPWA() {
           )}
         </AnimatePresence>
       </div>
+
+      {/* Troll / Easter Egg Modal */}
+      {trollPopup && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-5"
+          onClick={() => setTrollPopup(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-3xl bg-card border-2 border-primary p-6 space-y-4 shadow-2xl text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-12 h-12 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center mx-auto">
+              <Sparkles className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <span className="text-[10px] font-extrabold uppercase tracking-widest text-primary">
+                Campus Easter Egg
+              </span>
+              <h3 className="text-lg font-black">{trollPopup.title}</h3>
+              <p className="text-sm font-semibold text-muted-foreground pt-1">
+                {trollPopup.message}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTrollPopup(null)}
+              className="w-full py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold"
+            >
+              Haha, Keep Hunting!
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Verify Ransomware Attack Modal */}
       <AnimatePresence>

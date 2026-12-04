@@ -77,6 +77,34 @@ export async function POST(req: Request) {
 
     if (qrToken) {
       const decoded = decodeQRToken(qrToken);
+      if (decoded && decoded.payload.t === "EASTER_EGG") {
+        const egg = await prisma.easterEggQR.findUnique({
+          where: { id: decoded.payload.id },
+        });
+        if (
+          egg &&
+          egg.isActive &&
+          verifyQRTokenSignature(
+            decoded.payloadB64,
+            decoded.signature,
+            egg.qrSecret,
+            decoded.payload.ts,
+            TREASURE_QR_MAX_AGE_SECONDS
+          )
+        ) {
+          await prisma.easterEggQR.update({
+            where: { id: egg.id },
+            data: { scanCount: { increment: 1 } },
+          });
+          return NextResponse.json({
+            ok: true,
+            kind: "EASTER_EGG",
+            title: egg.title,
+            message: egg.trollMessage,
+          });
+        }
+      }
+
       if (!decoded || decoded.payload.t !== "TREASURE_STEP") {
         return NextResponse.json(
           { error: "Invalid Final Treasure IRL QR code." },

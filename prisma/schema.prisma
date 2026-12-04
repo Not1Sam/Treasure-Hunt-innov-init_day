@@ -178,6 +178,17 @@ model TreasureStep {
   createdAt       DateTime @default(now())
 }
 
+model EasterEggQR {
+  id           String   @id @default(cuid())
+  title        String
+  trollMessage String
+  locationNote String?
+  qrSecret     String   @default(uuid())
+  scanCount    Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+}
+
 model RansomwareWord {
   id        String   @id @default(cuid())
   word      String   @unique

@@ -12,7 +12,8 @@ export type QRTokenType =
   | "DUEL"
   | "FINAL"
   | "CYPHER"
-  | "TREASURE_STEP";
+  | "TREASURE_STEP"
+  | "EASTER_EGG";
 
 export interface QRTokenPayload {
   v: 1;
@@ -51,13 +52,23 @@ export function signQRToken(
  * Decodes the unverified payload from a scanned QR code so the server can look up
  * the User or Team and verify its entitySecret.
  */
+export function extractQRToken(raw: string): string {
+  const trimmed = raw.trim();
+  const idx = trimmed.indexOf("EMSI1.");
+  if (idx !== -1) {
+    return trimmed.slice(idx).split(/[?#&\s]/)[0];
+  }
+  return trimmed;
+}
+
 export function decodeQRToken(token: string): {
   payload: QRTokenPayload;
   payloadB64: string;
   signature: string;
 } | null {
   try {
-    const parts = token.trim().split(".");
+    const clean = extractQRToken(token);
+    const parts = clean.split(".");
     if (parts.length !== 3 || parts[0] !== "EMSI1") return null;
     const [, payloadB64, signature] = parts;
     const raw = Buffer.from(payloadB64, "base64url").toString("utf8");
