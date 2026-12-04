@@ -137,8 +137,10 @@ export async function GET() {
 
     let teamLeaderFinalQrToken: string | null = null;
     let teamDuelQrToken: string | null = null;
+    let teamQrToken: string | null = null;
 
     if (user.team) {
+      teamQrToken = signQRToken("TASK", user.team.id, user.team.qrSecret);
       teamDuelQrToken = signQRToken("DUEL", user.team.id, user.team.qrSecret);
       if (
         user.team.leaderId === user.id &&
@@ -172,7 +174,6 @@ export async function GET() {
 
     const currentTreasureStep =
       user.team &&
-      finalTreasureReleased &&
       (user.team.status === "READY_FINAL" || user.team.status === "COMPLETED") &&
       treasureSteps.length > 0 &&
       user.team.treasureStepIndex < treasureSteps.length
@@ -242,6 +243,7 @@ export async function GET() {
             unlocks: user.team.unlocks,
             duelsInitiated: user.team.duelsInitiated,
             duelsDefended: user.team.duelsDefended,
+            teamQrToken,
             teamDuelQrToken,
             teamLeaderFinalQrToken,
             treasureStepIndex: user.team.treasureStepIndex,

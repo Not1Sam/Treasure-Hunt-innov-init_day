@@ -351,12 +351,18 @@ export default function ParticipantPWA() {
         });
         const data = await res.json();
         if (res.ok) {
-          if (data.kind === "EASTER_EGG") {
+          if (data.kind === "EASTER_EGG" || data.kind === "ENVELOPE") {
             triggerHaptic([60, 40, 60]);
             setTrollPopup({
-              title: data.title || "Easter Egg!",
+              title:
+                data.kind === "ENVELOPE"
+                  ? `Hidden Envelope! (+${data.bonusPoints} pts)`
+                  : data.title || "Easter Egg!",
               message: data.message || "Nice try!",
             });
+            if (data.kind === "ENVELOPE") {
+              await fetchState();
+            }
           } else {
             triggerHaptic([50, 70, 90]);
             setInfoMsg(data.message || "Clue unlocked!");
@@ -438,12 +444,18 @@ export default function ParticipantPWA() {
         });
         const data = await res.json();
         if (res.ok) {
-          if (data.kind === "EASTER_EGG") {
+          if (data.kind === "EASTER_EGG" || data.kind === "ENVELOPE") {
             triggerHaptic([60, 40, 60]);
             setTrollPopup({
-              title: data.title || "Easter Egg!",
+              title:
+                data.kind === "ENVELOPE"
+                  ? `Hidden Envelope! (+${data.bonusPoints} pts)`
+                  : data.title || "Easter Egg!",
               message: data.message || "Nice try!",
             });
+            if (data.kind === "ENVELOPE") {
+              await fetchState();
+            }
           } else {
             triggerHaptic([50, 70, 120]);
             setInfoMsg(data.message || "Golden Ticket verified!");
@@ -1164,8 +1176,9 @@ export default function ParticipantPWA() {
                       </span>
                     </div>
 
-                    <p className="text-xs text-muted-foreground">
-                      Crack this encrypted Club Word with <strong>0 clues</strong> before time runs out to keep your points &amp; penalize the attacker! Each clue transfers points to them.
+                    <p className="text-xs text-red-100">
+                      Solve the cypher before time runs out for{" "}
+                      <strong>+5 pts</strong> (taken from {activeRansomware.attackerTeamName})! If time runs out, you lose <strong>HALF</strong> your points!
                     </p>
 
                     <div className="p-3.5 rounded-2xl bg-background border border-border font-mono text-sm font-black tracking-wider text-center break-all">
@@ -1239,14 +1252,13 @@ export default function ParticipantPWA() {
 
                     {team.status === "READY_FINAL" &&
                       treasureChain &&
-                      treasureChain.released &&
                       !treasureChain.completedAllSteps &&
                       treasureChain.currentStep && (
-                        <div className="p-5 rounded-3xl bg-card border-2 border-primary text-left space-y-4">
+                        <div className="p-5 rounded-3xl bg-card border-2 border-primary text-left space-y-4 shadow-lg">
                           <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-extrabold uppercase tracking-widest">
-                              <Sparkles className="w-3 h-3" /> Final Treasure
-                              Hunt • Clue {treasureChain.currentStepIndex + 1}/
+                              <Sparkles className="w-3 h-3" /> Secret Treasure
+                              Menu • Clue {treasureChain.currentStepIndex + 1}/
                               {treasureChain.totalSteps}
                             </span>
                             <button
@@ -1381,20 +1393,19 @@ export default function ParticipantPWA() {
                     <div className="p-5 rounded-3xl bg-card border border-border space-y-3">
                       <div className="space-y-1">
                         <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-                          Station &amp; Challenge Pass
+                          Team Stand Pass
                         </span>
                         <h3 className="text-lg font-extrabold">
-                          My Activity QR Code
+                          Team QR Code
                         </h3>
                         <p className="text-xs text-muted-foreground">
-                          Show this to the Staff at your current Stand or
-                          Challenge once you finish.
+                          Show this to the Staff at any Stand to record Winner (+15 pts) or Loser (+5 pts).
                         </p>
                       </div>
 
                       <div className="p-5 rounded-2xl bg-white text-black inline-block mx-auto border border-border">
                         <QRCodeSVG
-                          value={user.personalQrToken}
+                          value={team.teamQrToken || user.personalQrToken}
                           size={200}
                           level="M"
                         />

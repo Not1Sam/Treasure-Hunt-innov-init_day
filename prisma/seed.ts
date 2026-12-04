@@ -30,37 +30,38 @@ async function main() {
     },
   });
 
-  // 2. Seed dynamic GameConfig with clean placeholders (100% editable in /admin)
+  // 2. Seed dynamic GameConfig
   await prisma.gameConfig.upsert({
     where: { id: "singleton" },
     update: {},
     create: {
       id: "singleton",
-      organizationName: "EMSI Innovation Club (Placeholder)",
-      eventTitle: "Initiation Day Treasure Hunt (Placeholder)",
-      eventSubtitle: "Complete stations, side quests, and team challenges to unlock the treasure.",
-      targetPointsForTreasure: 45,
-      requireAllMainTasks: true,
+      organizationName: "EMSI Innovation Club — SMARTiLab",
+      eventTitle: "RI Discovery Day — Treasure Hunt",
+      eventSubtitle: "Compete at stands, survive hacks, and reach 40 PTS to unlock the Secret Treasure.",
+      targetPointsForTreasure: 40,
+      requireAllMainTasks: false,
+      ransomwareFailPenalty: 5,
       defaultDuelWager: 3,
       duelChallengerWinMultiplier: 1.0,
       duelChallengerLossPenalty: 1.0,
       duelDefenderWinMultiplier: 2.0,
       duelRulesDescription:
-        "Placeholder Challenge Rules: The initiating team must win the duel to earn the wagered progression points. If the initiating team fails, they lose progression points and the defending team wins double progression.",
+        "Win a stand challenge for +15 pts, or earn +5 pts for participating.",
       finalTreasureClue:
-        "Placeholder Final Treasure Clue: Congratulations! Present this screen to the Game Master at [Placeholder Location] to claim the Final Treasure!",
+        "Congratulations! You completed all 3 Secret Treasure QR clues!",
     },
   });
 
-  // 3. Seed placeholder Main Tasks & Side Quests if none exist yet
+  // 3. Seed the 4 RI Discovery Day Stand Activities if none exist yet
   const existingQuests = await prisma.quest.count();
   if (existingQuests === 0) {
     await prisma.quest.createMany({
       data: [
         {
-          title: "Placeholder Main Task 1",
-          description: "Placeholder description for Main Task 1. Edit or replace this inside the Admin Panel.",
-          standLocation: "Placeholder Stand Location 1",
+          title: "House of Cards",
+          description: "Build the tallest/strongest card structure. Winner: +15 pts, Loser: +5 pts.",
+          standLocation: "Stand 1",
           type: QuestType.MAIN_TASK,
           basePoints: 15,
           maxAssignees: 2,
@@ -68,9 +69,9 @@ async function main() {
           sortOrder: 1,
         },
         {
-          title: "Placeholder Main Task 2",
-          description: "Placeholder description for Main Task 2. Edit or replace this inside the Admin Panel.",
-          standLocation: "Placeholder Stand Location 2",
+          title: "Grand Sudoku Challenge",
+          description: "Solve the Grand Sudoku fastest. Winner: +15 pts, Loser: +5 pts.",
+          standLocation: "Stand 2",
           type: QuestType.MAIN_TASK,
           basePoints: 15,
           maxAssignees: 2,
@@ -78,9 +79,9 @@ async function main() {
           sortOrder: 2,
         },
         {
-          title: "Placeholder Main Task 3",
-          description: "Placeholder description for Main Task 3. Edit or replace this inside the Admin Panel.",
-          standLocation: "Placeholder Stand Location 3",
+          title: "Marble Aim",
+          description: "Precision marble target challenge. Winner: +15 pts, Loser: +5 pts.",
+          standLocation: "Stand 3",
           type: QuestType.MAIN_TASK,
           basePoints: 15,
           maxAssignees: 2,
@@ -88,24 +89,14 @@ async function main() {
           sortOrder: 3,
         },
         {
-          title: "Placeholder Side Quest 1",
-          description: "Placeholder description for Side Quest 1 (1-2 team members). Edit or replace in the Admin Panel.",
-          standLocation: "Placeholder Side Quest Booth A",
-          type: QuestType.SIDE_QUEST,
-          basePoints: 10,
+          title: "Cup Castle",
+          description: "Speed-stack and build the Cup Castle. Winner: +15 pts, Loser: +5 pts.",
+          standLocation: "Stand 4",
+          type: QuestType.MAIN_TASK,
+          basePoints: 15,
           maxAssignees: 2,
-          isRequired: false,
+          isRequired: true,
           sortOrder: 4,
-        },
-        {
-          title: "Placeholder Side Quest 2",
-          description: "Placeholder description for Side Quest 2 (1-2 team members). Edit or replace in the Admin Panel.",
-          standLocation: "Placeholder Side Quest Booth B",
-          type: QuestType.SIDE_QUEST,
-          basePoints: 10,
-          maxAssignees: 2,
-          isRequired: false,
-          sortOrder: 5,
         },
       ],
     });

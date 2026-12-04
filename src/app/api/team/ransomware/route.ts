@@ -223,21 +223,33 @@ export async function POST(req: Request) {
         );
       }
 
-      const zeroCluesBonus = attack.cluesUsed === 0;
-      const penaltyApplied = zeroCluesBonus
-        ? Math.min(failPenalty, Math.max(0, attack.attackerTeam.points))
-        : 0;
+      const attackerPenalty = Math.min(
+        5,
+        Math.max(0, attack.attackerTeam.points)
+      );
+      const defenderBonus = 5;
+      const targetPts = config?.targetPointsForTreasure ?? 40;
+      const nextDefenderPoints = user.team.points + defenderBonus;
 
       await prisma.$transaction([
         prisma.ransomwareAttack.update({
           where: { id: attack.id },
           data: { status: "DEFENDED", resolvedAt: new Date() },
         }),
-        ...(penaltyApplied > 0
+        prisma.team.update({
+          where: { id: user.team.id },
+          data: {
+            points: { increment: defenderBonus },
+            ...(user.team.status === "ACTIVE" && nextDefenderPoints >= targetPts
+              ? { status: "READY_FINAL" }
+              : {}),
+          },
+        }),
+        ...(attackerPenalty > 0
           ? [
               prisma.team.update({
                 where: { id: attack.attackerTeamId },
-                data: { points: { decrement: penaltyApplied } },
+                data: { points: { decrement: attackerPenalty } },
               }),
             ]
           : []),
@@ -245,9 +257,7 @@ export async function POST(req: Request) {
 
       return NextResponse.json({
         ok: true,
-        message: zeroCluesBonus
-          ? `Ransomware defeated with 0 clues! Your points are safe and "${attack.attackerTeam.name}" lost ${penaltyApplied} pts!`
-          : `Decrypted! Your team's points are now unlocked.`,
+        message: `Cypher solved! Your team gained +${defenderBonus} pts and "${attack.attackerTeam.name}" lost ${attackerPenalty} pts!`,
       });
     }
 

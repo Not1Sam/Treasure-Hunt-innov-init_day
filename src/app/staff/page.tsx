@@ -29,13 +29,9 @@ export default function StaffScannerPage() {
   const [newTeamName, setNewTeamName] = useState("");
   const [activeTeamId, setActiveTeamId] = useState("");
 
-  // Stand Task (No-QR) state
+  // Stand Task (Winner / Loser Team QR) state
   const [selectedQuestId, setSelectedQuestId] = useState("");
-  const [selectedStandTeamId, setSelectedStandTeamId] = useState("");
-  const [standPlacement, setStandPlacement] = useState<1 | 2 | 3>(1);
-  const [standGroupFilter, setStandGroupFilter] = useState<
-    "ALL" | "GROUP_A" | "GROUP_B"
-  >("ALL");
+  const [standOutcome, setStandOutcome] = useState<"WINNER" | "LOSER">("WINNER");
 
   // Staff Login Gate state
   const [staffEmail, setStaffEmail] = useState("");
@@ -98,6 +94,20 @@ export default function StaffScannerPage() {
           action: "VALIDATE_FINAL_TREASURE",
           qrToken,
         };
+      } else if (mode === "QUEST") {
+        if (!selectedQuestId) {
+          setFeedback({
+            type: "error",
+            text: "Select a Stand first before scanning a Team QR!",
+          });
+          return;
+        }
+        payload = {
+          action: "VALIDATE_QUEST",
+          questId: selectedQuestId,
+          outcome: standOutcome,
+          qrToken,
+        };
       } else {
         return;
       }
@@ -125,7 +135,7 @@ export default function StaffScannerPage() {
         setFeedback({ type: "error", text: "Network error during scan." });
       }
     },
-    [mode, activeTeamId, loadData]
+    [mode, activeTeamId, selectedQuestId, standOutcome, loadData]
   );
 
   useEffect(() => {
@@ -220,41 +230,6 @@ export default function StaffScannerPage() {
       await loadData();
     } else {
       setFeedback({ type: "error", text: data.error });
-    }
-  }
-
-  async function handleValidateStandTeam(completed: boolean) {
-    if (!selectedQuestId || !selectedStandTeamId) return;
-    setFeedback(null);
-    if (!completed) {
-      triggerHaptic(20);
-      setFeedback({
-        type: "error",
-        text: "Marked Not Completed — no points awarded.",
-      });
-      setSelectedStandTeamId("");
-      return;
-    }
-
-    const res = await fetch("/api/staff/scan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "VALIDATE_QUEST_BY_TEAM",
-        questId: selectedQuestId,
-        teamId: selectedStandTeamId,
-        placement: standPlacement,
-      }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      triggerHaptic([40, 80, 40]);
-      setFeedback({ type: "success", text: data.message });
-      setSelectedStandTeamId("");
-      await loadData();
-    } else {
-      triggerHaptic([120]);
-      setFeedback({ type: "error", text: data.error || "Validation failed." });
     }
   }
 
@@ -449,8 +424,9 @@ export default function StaffScannerPage() {
                         onClick={() => {
                           triggerHaptic(10);
                           setSelectedQuestId(q.id);
-                          setStandPlacement(1);
-                          setSelectedStandTeamId("");
+                          setStandOutcome("WINNER");
+                          setCameraActive(false);
+                          setManualQrToken("");
                           setFeedback(null);
                         }}
                         className="w-full p-4 rounded-2xl bg-card border border-border hover:border-primary text-left flex items-center justify-between gap-3 transition active:scale-[0.99]"
@@ -484,15 +460,16 @@ export default function StaffScannerPage() {
                     type="button"
                     onClick={() => {
                       setSelectedQuestId("");
-                      setSelectedStandTeamId("");
+                      setCameraActive(false);
+                      setManualQrToken("");
                       setFeedback(null);
                     }}
                     className="text-xs font-extrabold px-3 py-1.5 rounded-lg border border-border bg-background"
                   >
-                    &larr; All Stands
+                    &larr; Switch Stand
                   </button>
                   <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-primary text-primary-foreground">
-                    Default +{selectedQuest.basePoints} pts
+                    Win +{selectedQuest.basePoints} / Lose +5 pts
                   </span>
                 </div>
 
@@ -509,143 +486,89 @@ export default function StaffScannerPage() {
                   </p>
                 </div>
 
-                <div className="space-y-2 pt-2 border-t border-border">
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
-                      1. Select Team
-                    </label>
-                    <div className="flex items-center gap-1">
-                      {(
-                        [
-                          { id: "ALL", label: "All" },
-                          { id: "GROUP_A", label: "Group A" },
-                          { id: "GROUP_B", label: "Group B" },
-                        ] as const
-                      ).map((g) => (
-                        <button
-                          key={g.id}
-                          type="button"
-                          onClick={() => {
-                            setStandGroupFilter(g.id);
-                            setSelectedStandTeamId("");
-                          }}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border transition ${
-                            standGroupFilter === g.id
-                              ? "bg-primary text-primary-foreground border-primary"
-                              : "bg-background text-muted-foreground border-border"
-                          }`}
-                        >
-                          {g.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <select
-                    value={selectedStandTeamId}
-                    onChange={(e) => setSelectedStandTeamId(e.target.value)}
-                    className="w-full px-3.5 py-3 rounded-xl bg-background border border-border text-sm font-bold"
-                  >
-                    <option value="">-- Choose a Team --</option>
-                    {activeTeams
-                      .filter(
-                        (t: any) =>
-                          standGroupFilter === "ALL" ||
-                          t.group === standGroupFilter
-                      )
-                      .map((t: any) => {
-                        const alreadyDone = (t.completions || []).some(
-                          (c: any) => c.quest?.id === selectedQuest.id
-                        );
-                        const groupTag =
-                          t.group === "GROUP_A"
-                            ? " [Group A]"
-                            : t.group === "GROUP_B"
-                            ? " [Group B]"
-                            : "";
-                        return (
-                          <option
-                            key={t.id}
-                            value={t.id}
-                            disabled={alreadyDone}
-                          >
-                            {t.name}
-                            {groupTag} ({t.points} pts)
-                            {alreadyDone ? " — Already Completed" : ""}
-                          </option>
-                        );
-                      })}
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
+                <div className="space-y-2.5 pt-2 border-t border-border">
                   <label className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground block">
-                    2. Placement (1st / 2nd / 3rd)
+                    Tap Winner or Loser &amp; Scan Team QR
                   </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      {
-                        place: 1 as const,
-                        label: "1st Place",
-                        pts: selectedQuest.basePoints,
-                      },
-                      {
-                        place: 2 as const,
-                        label: "2nd Place",
-                        pts: Math.max(
-                          1,
-                          Math.round(selectedQuest.basePoints * 0.7)
-                        ),
-                      },
-                      {
-                        place: 3 as const,
-                        label: "3rd Place",
-                        pts: Math.max(
-                          1,
-                          Math.round(selectedQuest.basePoints * 0.5)
-                        ),
-                      },
-                    ].map((opt) => (
-                      <button
-                        key={opt.place}
-                        type="button"
-                        onClick={() => {
-                          triggerHaptic(10);
-                          setStandPlacement(opt.place);
-                        }}
-                        className={`py-2.5 px-2 rounded-xl border text-center transition ${
-                          standPlacement === opt.place
-                            ? "bg-primary text-primary-foreground border-primary"
-                            : "bg-background text-foreground border-border"
-                        }`}
-                      >
-                        <div className="text-xs font-extrabold">{opt.label}</div>
-                        <div className="text-[10px] font-bold opacity-80">
-                          +{opt.pts} pts
-                        </div>
-                      </button>
-                    ))}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic(15);
+                        setStandOutcome("WINNER");
+                        setCameraActive(true);
+                      }}
+                      className={`py-3.5 px-3 rounded-xl text-xs font-extrabold flex flex-col items-center justify-center gap-1 border-2 transition ${
+                        standOutcome === "WINNER"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-foreground border-border"
+                      }`}
+                    >
+                      <CheckCircle2 className="w-5 h-5" />
+                      <span>Winner (+{selectedQuest.basePoints} pts)</span>
+                      <span className="text-[10px] opacity-80">Scan Team QR</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic(15);
+                        setStandOutcome("LOSER");
+                        setCameraActive(true);
+                      }}
+                      className={`py-3.5 px-3 rounded-xl text-xs font-extrabold flex flex-col items-center justify-center gap-1 border-2 transition ${
+                        standOutcome === "LOSER"
+                          ? "bg-card text-foreground border-primary"
+                          : "bg-background text-foreground border-border"
+                      }`}
+                    >
+                      <XCircle className="w-5 h-5" />
+                      <span>Loser (+5 pts)</span>
+                      <span className="text-[10px] opacity-80">Scan Team QR</span>
+                    </button>
                   </div>
-                </div>
 
-                <div className="grid grid-cols-2 gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    disabled={!selectedStandTeamId}
-                    onClick={() => handleValidateStandTeam(false)}
-                    className="py-3 rounded-xl border border-border bg-background text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-40"
-                  >
-                    <XCircle className="w-4 h-4" />
-                    Not Completed
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!selectedStandTeamId}
-                    onClick={() => handleValidateStandTeam(true)}
-                    className="py-3 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-40"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    Completed
-                  </button>
+                  {cameraActive && (
+                    <div className="space-y-2 pt-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-primary">
+                          Scanning for: {standOutcome} (
+                          {standOutcome === "WINNER"
+                            ? `+${selectedQuest.basePoints}`
+                            : "+5"}{" "}
+                          pts)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setCameraActive(false)}
+                          className="text-xs font-bold px-2.5 py-1 rounded-lg border border-border"
+                        >
+                          Stop Camera
+                        </button>
+                      </div>
+                      <div
+                        id="staff-qr-reader"
+                        className="w-full rounded-2xl overflow-hidden border border-border bg-background"
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex gap-2 pt-1">
+                    <input
+                      type="text"
+                      value={manualQrToken}
+                      onChange={(e) => setManualQrToken(e.target.value)}
+                      placeholder="Or paste Team EMSI1... QR token"
+                      className="flex-1 px-3 py-2 rounded-xl bg-background border border-border text-xs outline-none focus:border-primary"
+                    />
+                    <button
+                      type="button"
+                      disabled={!manualQrToken.trim()}
+                      onClick={() => processScannedToken(manualQrToken)}
+                      className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold disabled:opacity-40"
+                    >
+                      Submit
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

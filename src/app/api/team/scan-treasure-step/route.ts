@@ -28,22 +28,9 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error:
-            "Your team must finish all required previous objectives before starting the Final Treasure Hunt.",
+            "Your team must reach 40 points to unlock the Secret Treasure Menu.",
         },
         { status: 400 }
-      );
-    }
-
-    const config = await prisma.gameConfig.findUnique({
-      where: { id: "singleton" },
-    });
-    if (!config?.finalTreasureReleased) {
-      return NextResponse.json(
-        {
-          error:
-            "Final Treasure Hunt clues have not been released by the Game Master yet.",
-        },
-        { status: 403 }
       );
     }
 
@@ -162,12 +149,15 @@ export async function POST(req: Request) {
     }
 
     const nextIndex = currentIndex + 1;
+    const completedAllSteps = nextIndex >= steps.length;
     await prisma.team.update({
       where: { id: user.team.id },
-      data: { treasureStepIndex: nextIndex },
+      data: {
+        treasureStepIndex: nextIndex,
+        ...(completedAllSteps ? { status: "COMPLETED" } : {}),
+      },
     });
 
-    const completedAllSteps = nextIndex >= steps.length;
     const nextStep = completedAllSteps ? null : steps[nextIndex];
 
     return NextResponse.json({

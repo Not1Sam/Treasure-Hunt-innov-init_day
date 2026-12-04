@@ -15,11 +15,6 @@ export async function settleExpiredRansomware() {
 
   if (expired.length === 0) return;
 
-  const config = await prisma.gameConfig.findUnique({
-    where: { id: "singleton" },
-  });
-  const drainAmount = config?.ransomwareSuccessDrain ?? 10;
-
   for (const attack of expired) {
     await prisma.$transaction(async (tx) => {
       const fresh = await tx.ransomwareAttack.findUnique({
@@ -30,21 +25,17 @@ export async function settleExpiredRansomware() {
       const target = await tx.team.findUnique({
         where: { id: fresh.targetTeamId },
       });
-      const actualDrain = Math.min(drainAmount, Math.max(0, target?.points ?? 0));
+      const halfLoss = Math.floor(Math.max(0, target?.points ?? 0) / 2);
 
       await tx.ransomwareAttack.update({
         where: { id: fresh.id },
         data: { status: "DRAINED", resolvedAt: now },
       });
 
-      if (actualDrain > 0) {
+      if (halfLoss > 0) {
         await tx.team.update({
           where: { id: fresh.targetTeamId },
-          data: { points: { decrement: actualDrain } },
-        });
-        await tx.team.update({
-          where: { id: fresh.attackerTeamId },
-          data: { points: { increment: actualDrain } },
+          data: { points: { decrement: halfLoss } },
         });
       }
     });

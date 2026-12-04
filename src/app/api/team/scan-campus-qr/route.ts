@@ -65,6 +65,58 @@ export async function POST(req: Request) {
         );
       }
 
+      if (egg.bonusPoints > 0) {
+        if (egg.maxClaims > 0 && egg.scanCount >= egg.maxClaims) {
+          return NextResponse.json(
+            { error: "This hidden envelope was already claimed by another team!" },
+            { status: 409 }
+          );
+        }
+
+        const alreadyClaimed = await prisma.easterEggClaim.findUnique({
+          where: { eggId_teamId: { eggId: egg.id, teamId: user.team.id } },
+        });
+        if (alreadyClaimed) {
+          return NextResponse.json(
+            { error: "Your team already claimed this hidden envelope!" },
+            { status: 409 }
+          );
+        }
+
+        const config = await prisma.gameConfig.findUnique({
+          where: { id: "singleton" },
+        });
+        const targetPts = config?.targetPointsForTreasure ?? 40;
+        const nextPoints = user.team.points + egg.bonusPoints;
+
+        await prisma.$transaction([
+          prisma.easterEggClaim.create({
+            data: { eggId: egg.id, teamId: user.team.id },
+          }),
+          prisma.easterEggQR.update({
+            where: { id: egg.id },
+            data: { scanCount: { increment: 1 } },
+          }),
+          prisma.team.update({
+            where: { id: user.team.id },
+            data: {
+              points: { increment: egg.bonusPoints },
+              ...(user.team.status === "ACTIVE" && nextPoints >= targetPts
+                ? { status: "READY_FINAL" }
+                : {}),
+            },
+          }),
+        ]);
+
+        return NextResponse.json({
+          ok: true,
+          kind: "ENVELOPE",
+          bonusPoints: egg.bonusPoints,
+          title: egg.title,
+          message: `${egg.trollMessage} (+${egg.bonusPoints} PTS!)`,
+        });
+      }
+
       await prisma.easterEggQR.update({
         where: { id: egg.id },
         data: { scanCount: { increment: 1 } },
@@ -83,20 +135,7 @@ export async function POST(req: Request) {
         return NextResponse.json(
           {
             error:
-              "You found a Golden Ticket / Finale QR! Finish all required Stands first to unlock the Final Treasure Hunt.",
-          },
-          { status: 403 }
-        );
-      }
-
-      const config = await prisma.gameConfig.findUnique({
-        where: { id: "singleton" },
-      });
-      if (!config?.finalTreasureReleased) {
-        return NextResponse.json(
-          {
-            error:
-              "You found a Golden Ticket / Finale QR! Wait for the Game Master to release the Finale.",
+              "You found a Secret Treasure QR! Reach 40 points first to unlock the Secret Treasure Menu.",
           },
           { status: 403 }
         );
@@ -143,18 +182,21 @@ export async function POST(req: Request) {
       }
 
       const nextIndex = currentIndex + 1;
+      const completedAllSteps = nextIndex >= steps.length;
       await prisma.team.update({
         where: { id: user.team.id },
-        data: { treasureStepIndex: nextIndex },
+        data: {
+          treasureStepIndex: nextIndex,
+          ...(completedAllSteps ? { status: "COMPLETED" } : {}),
+        },
       });
 
-      const completedAllSteps = nextIndex >= steps.length;
       return NextResponse.json({
         ok: true,
         kind: "GOLDEN_TICKET",
         completedAllSteps,
         message: completedAllSteps
-          ? "GOLDEN TICKET FOUND! Show your Team Leader Master QR to the Game Master!"
+          ? "GOLDEN TICKET FOUND! You completed the Final Treasure Hunt!"
           : `Clue #${currentIndex + 1} unlocked! Check Clue #${nextIndex + 1} now!`,
       });
     }

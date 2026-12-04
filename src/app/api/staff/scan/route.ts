@@ -202,10 +202,10 @@ export async function POST(req: Request) {
     // 4. STATION STAFF: VALIDATE MAIN TASK OR SIDE QUEST VIA PARTICIPANT QR
     // =========================================================================
     if (action === "VALIDATE_QUEST") {
-      const { qrToken, questId, customPoints } = body;
+      const { qrToken, questId, outcome, customPoints } = body;
       if (!qrToken || !questId) {
         return NextResponse.json(
-          { error: "Please select the Task/Stand and scan the participant's QR code." },
+          { error: "Please select the Stand and scan the Team QR code." },
           { status: 400 }
         );
       }
@@ -218,22 +218,36 @@ export async function POST(req: Request) {
         );
       }
 
-      const participant = await prisma.user.findUnique({
+      let targetTeam = await prisma.team.findUnique({
         where: { id: decoded.payload.id },
-        include: { team: true },
+        include: { members: { select: { id: true } } },
       });
+      let completedById = "";
+      let secretToVerify = targetTeam?.qrSecret || "";
 
-      if (!participant || !participant.team) {
-        return NextResponse.json(
-          { error: "Participant does not belong to an active team." },
-          { status: 400 }
-        );
+      if (targetTeam) {
+        completedById =
+          targetTeam.leaderId || targetTeam.members[0]?.id || session.userId;
+      } else {
+        const participant = await prisma.user.findUnique({
+          where: { id: decoded.payload.id },
+          include: { team: { include: { members: { select: { id: true } } } } },
+        });
+        if (!participant || !participant.team) {
+          return NextResponse.json(
+            { error: "QR code does not belong to an active team." },
+            { status: 400 }
+          );
+        }
+        targetTeam = participant.team;
+        completedById = participant.id;
+        secretToVerify = participant.qrSecret;
       }
 
       const validSig = verifyQRTokenSignature(
         decoded.payloadB64,
         decoded.signature,
-        participant.qrSecret,
+        secretToVerify,
         decoded.payload.ts
       );
       if (!validSig) {
@@ -244,12 +258,12 @@ export async function POST(req: Request) {
       }
 
       if (
-        participant.team.status !== "ACTIVE" &&
-        participant.team.status !== "READY_FINAL"
+        targetTeam.status !== "ACTIVE" &&
+        targetTeam.status !== "READY_FINAL"
       ) {
         return NextResponse.json(
           {
-            error: `Team "${participant.team.name}" is currently in ${participant.team.status} phase (must finish leader vote first).`,
+            error: `Team "${targetTeam.name}" is currently in ${targetTeam.status} phase (must finish leader vote first).`,
           },
           { status: 400 }
         );
@@ -258,7 +272,7 @@ export async function POST(req: Request) {
       const quest = await prisma.quest.findUnique({ where: { id: questId } });
       if (!quest) {
         return NextResponse.json(
-          { error: "Selected Task/Side Quest not found." },
+          { error: "Selected Stand not found." },
           { status: 404 }
         );
       }
@@ -266,7 +280,7 @@ export async function POST(req: Request) {
       const existingCompletion = await prisma.questCompletion.findUnique({
         where: {
           teamId_questId: {
-            teamId: participant.team.id,
+            teamId: targetTeam.id,
             questId: quest.id,
           },
         },
@@ -275,25 +289,22 @@ export async function POST(req: Request) {
       if (existingCompletion) {
         return NextResponse.json(
           {
-            error: `Team "${participant.team.name}" has ALREADY completed "${quest.title}"!`,
+            error: `Team "${targetTeam.name}" has ALREADY completed "${quest.title}"!`,
           },
           { status: 409 }
         );
       }
 
-      const placementNum = Number(body.placement);
-      const placementPoints =
-        placementNum === 1
-          ? quest.basePoints
-          : placementNum === 2
-          ? Math.max(1, Math.round(quest.basePoints * 0.7))
-          : placementNum === 3
-          ? Math.max(1, Math.round(quest.basePoints * 0.5))
+      const outcomePts =
+        outcome === "WINNER"
+          ? quest.basePoints || 15
+          : outcome === "LOSER"
+          ? 5
           : null;
 
       const parsedPoints =
-        placementPoints !== null
-          ? placementPoints
+        outcomePts !== null
+          ? outcomePts
           : customPoints !== undefined &&
             customPoints !== null &&
             customPoints !== "" &&
@@ -301,46 +312,40 @@ export async function POST(req: Request) {
           ? Math.max(0, Math.min(1000, Math.round(Number(customPoints))))
           : quest.basePoints;
 
-      const placementLabel =
-        placementNum === 1
-          ? " (1st Place)"
-          : placementNum === 2
-          ? " (2nd Place)"
-          : placementNum === 3
-          ? " (3rd Place)"
+      const outcomeLabel =
+        outcome === "WINNER"
+          ? " (WINNER)"
+          : outcome === "LOSER"
+          ? " (LOSER)"
           : "";
 
       await prisma.$transaction([
         prisma.questCompletion.create({
           data: {
-            teamId: participant.team.id,
+            teamId: targetTeam.id,
             questId: quest.id,
-            completedById: participant.id,
+            completedById,
             validatedById: session.userId,
             pointsAwarded: parsedPoints,
           },
         }),
         prisma.team.update({
-          where: { id: participant.team.id },
+          where: { id: targetTeam.id },
           data: {
             points: { increment: parsedPoints },
           },
         }),
-        prisma.user.update({
-          where: { id: participant.id },
-          data: { assignedQuestId: null },
-        }),
       ]);
 
-      await evaluateTeamReadyForFinal(participant.team.id);
+      await evaluateTeamReadyForFinal(targetTeam.id);
 
       const updatedTeam = await prisma.team.findUnique({
-        where: { id: participant.team.id },
+        where: { id: targetTeam.id },
       });
 
       return NextResponse.json({
         ok: true,
-        message: `Validated "${quest.title}" for Team "${participant.team.name}" (${participant.name})! +${parsedPoints} pts!`,
+        message: `Recorded${outcomeLabel} for Team "${targetTeam.name}" on "${quest.title}"! +${parsedPoints} pts!`,
         team: updatedTeam,
       });
     }

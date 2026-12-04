@@ -57,10 +57,12 @@ export default function GameMasterPCDashboard() {
   const [selectedTreasureStep, setSelectedTreasureStep] = useState<any>(null);
   const [editingTreasureStep, setEditingTreasureStep] = useState<any>(null);
 
-  // Campus Troll / Easter Egg QRs
+  // Campus Troll / Easter Egg / Hidden Envelope QRs
   const [eggTitle, setEggTitle] = useState("");
   const [eggMessage, setEggMessage] = useState("");
   const [eggLocation, setEggLocation] = useState("");
+  const [eggBonusPoints, setEggBonusPoints] = useState(0);
+  const [eggMaxClaims, setEggMaxClaims] = useState(0);
   const [selectedEgg, setSelectedEgg] = useState<any>(null);
   const [editingEgg, setEditingEgg] = useState<any>(null);
 
@@ -1528,21 +1530,25 @@ export default function GameMasterPCDashboard() {
                     title: eggTitle,
                     trollMessage: eggMessage,
                     locationNote: eggLocation,
+                    bonusPoints: eggBonusPoints,
+                    maxClaims: eggMaxClaims,
                   },
-                  `Generated Troll / Easter Egg QR "${eggTitle}"!`
+                  `Generated ${eggBonusPoints > 0 ? "Hidden Envelope" : "Troll"} QR "${eggTitle}"!`
                 );
                 setEggTitle("");
                 setEggMessage("");
                 setEggLocation("");
+                setEggBonusPoints(0);
+                setEggMaxClaims(0);
               }}
               className="p-5 sm:p-6 rounded-2xl bg-card border border-border space-y-3 h-fit"
             >
               <div>
                 <h3 className="text-lg font-extrabold flex items-center gap-2">
-                  <QrCode className="w-5 h-5" /> Add Troll / Easter Egg QR
+                  <QrCode className="w-5 h-5" /> Add Troll / Hidden Envelope QR
                 </h3>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Print and hide these around campus. Regular phone cameras hit a 404 page; only the RI Hunt app reveals your troll message!
+                  Print and hide these around campus. Regular cameras hit 404; only the RI Hunt app reveals your message (or awards envelope bonus points!).
                 </p>
               </div>
               <div>
@@ -1552,11 +1558,41 @@ export default function GameMasterPCDashboard() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Cafeteria Decoy #1"
+                  placeholder="e.g. Cafeteria Decoy or Hidden Envelope #1"
                   value={eggTitle}
                   onChange={(e) => setEggTitle(e.target.value)}
                   className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
                 />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground">
+                    Bonus PTS (0 = Troll)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={eggBonusPoints}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setEggBonusPoints(val);
+                      if (val > 0 && eggMaxClaims === 0) setEggMaxClaims(1);
+                    }}
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground">
+                    Max Claims (0 = ∞)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={eggMaxClaims}
+                    onChange={(e) => setEggMaxClaims(Number(e.target.value))}
+                    className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+                  />
+                </div>
               </div>
               <div>
                 <label className="text-xs font-bold text-muted-foreground">
@@ -1679,10 +1715,13 @@ export default function GameMasterPCDashboard() {
                         <div className="space-y-1 max-w-xl">
                           <div className="flex items-center gap-2">
                             <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-muted">
-                              Troll / Easter Egg
+                              {egg.bonusPoints > 0
+                                ? `Hidden Envelope (+${egg.bonusPoints} PTS)`
+                                : "Troll / Easter Egg"}
                             </span>
                             <span className="text-[10px] font-bold text-muted-foreground">
                               Scans: {egg.scanCount ?? 0}
+                              {egg.maxClaims > 0 ? ` / ${egg.maxClaims}` : ""}
                             </span>
                           </div>
                           <h4 className="text-sm font-extrabold">{egg.title}</h4>

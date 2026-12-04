@@ -385,8 +385,15 @@ export async function POST(req: Request) {
       const locationNote = body.locationNote
         ? String(body.locationNote).trim()
         : null;
+      const bonusPoints = Math.max(0, Math.round(Number(body.bonusPoints) || 0));
+      const maxClaims =
+        body.maxClaims !== undefined
+          ? Math.max(0, Math.round(Number(body.maxClaims) || 0))
+          : bonusPoints > 0
+          ? 1
+          : 0;
       const created = await prisma.easterEggQR.create({
-        data: { title, trollMessage, locationNote },
+        data: { title, trollMessage, locationNote, bonusPoints, maxClaims },
       });
       const appBaseUrl = (
         process.env.NEXT_PUBLIC_APP_URL || "https://hunt.bungus.fyi"
@@ -416,6 +423,14 @@ export async function POST(req: Request) {
           locationNote:
             body.locationNote !== undefined
               ? String(body.locationNote).trim() || null
+              : undefined,
+          bonusPoints:
+            body.bonusPoints !== undefined
+              ? Math.max(0, Math.round(Number(body.bonusPoints) || 0))
+              : undefined,
+          maxClaims:
+            body.maxClaims !== undefined
+              ? Math.max(0, Math.round(Number(body.maxClaims) || 0))
               : undefined,
           isActive:
             body.isActive !== undefined ? Boolean(body.isActive) : undefined,

@@ -71,6 +71,7 @@ model Team {
   duelsDefended      TeamDuel[]         @relation("DefenderTeam")
   attacksSent        RansomwareAttack[] @relation("AttackerTeam")
   attacksReceived    RansomwareAttack[] @relation("TargetTeam")
+  envelopeClaims     EasterEggClaim[]
 
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
@@ -183,10 +184,26 @@ model EasterEggQR {
   title        String
   trollMessage String
   locationNote String?
+  bonusPoints  Int      @default(0)
+  maxClaims    Int      @default(0)
   qrSecret     String   @default(uuid())
   scanCount    Int      @default(0)
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
+
+  claims EasterEggClaim[]
+}
+
+model EasterEggClaim {
+  id        String   @id @default(cuid())
+  eggId     String
+  teamId    String
+  claimedAt DateTime @default(now())
+
+  egg  EasterEggQR @relation(fields: [eggId], references: [id], onDelete: Cascade)
+  team Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([eggId, teamId])
 }
 
 model RansomwareWord {
