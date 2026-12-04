@@ -332,11 +332,18 @@ export async function POST(req: Request) {
           isActive: true,
         },
       });
+      const appBaseUrl = (
+        process.env.NEXT_PUBLIC_APP_URL || "https://hunt.bungus.fyi"
+      ).replace(/\/$/, "");
       return NextResponse.json({
         ok: true,
         step: {
           ...step,
-          treasureQrToken: signQRToken("TREASURE_STEP", step.id, step.qrSecret),
+          treasureQrToken: `${appBaseUrl}/q/${signQRToken(
+            "TREASURE_STEP",
+            step.id,
+            step.qrSecret
+          )}`,
         },
       });
     }
