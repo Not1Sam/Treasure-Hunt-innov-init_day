@@ -152,6 +152,7 @@ model GameConfig {
   eventSubtitle               String  @default("Placeholder Event Subtitle — Configure in Admin Panel")
   targetPointsForTreasure     Int     @default(40)
   requireAllMainTasks         Boolean @default(true)
+  groupTournamentMode         Boolean @default(false)
   autoVerifyUsers             Boolean @default(false)
   finalTreasureReleased       Boolean @default(false)
   broadcastMessage            String?

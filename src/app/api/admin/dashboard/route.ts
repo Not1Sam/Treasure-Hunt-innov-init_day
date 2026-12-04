@@ -526,6 +526,41 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, finalTreasureReleased: nextVal });
     }
 
+    if (action === "TOGGLE_GROUP_TOURNAMENT_MODE") {
+      const current = await prisma.gameConfig.findUnique({
+        where: { id: "singleton" },
+      });
+      const nextVal = !(current?.groupTournamentMode ?? false);
+      await prisma.gameConfig.upsert({
+        where: { id: "singleton" },
+        update: { groupTournamentMode: nextVal },
+        create: { id: "singleton", groupTournamentMode: nextVal },
+      });
+      return NextResponse.json({ ok: true, groupTournamentMode: nextVal });
+    }
+
+    if (action === "AUTO_ASSIGN_GROUPS") {
+      const groupSize = Math.max(2, Math.min(8, Number(body.groupSize) || 4));
+      const teams = await prisma.team.findMany({
+        orderBy: { createdAt: "asc" },
+      });
+      const labels = ["GROUP_A", "GROUP_B", "GROUP_C", "GROUP_D", "GROUP_E", "GROUP_F", "GROUP_G", "GROUP_H"];
+      await prisma.$transaction(
+        teams.map((t, idx) => {
+          const groupIdx = Math.floor(idx / groupSize);
+          const groupLabel = labels[groupIdx] || `GROUP_${groupIdx + 1}`;
+          return prisma.team.update({
+            where: { id: t.id },
+            data: { group: groupLabel },
+          });
+        })
+      );
+      return NextResponse.json({
+        ok: true,
+        message: `Assigned ${teams.length} teams into groups of ${groupSize}!`,
+      });
+    }
+
     if (action === "SET_BROADCAST") {
       const msg = String(body.broadcastMessage || "").trim() || null;
       await prisma.gameConfig.upsert({

@@ -29,9 +29,11 @@ export default function StaffScannerPage() {
   const [newTeamName, setNewTeamName] = useState("");
   const [activeTeamId, setActiveTeamId] = useState("");
 
-  // Stand Task (Winner / Loser Team QR) state
+  // Stand Task (Winner / Loser or Group Bracket Team QR) state
   const [selectedQuestId, setSelectedQuestId] = useState("");
-  const [standOutcome, setStandOutcome] = useState<"WINNER" | "LOSER">("WINNER");
+  const [standOutcome, setStandOutcome] = useState<
+    "WINNER" | "LOSER" | "FIRST" | "SECOND" | "THIRD" | "FOURTH"
+  >("WINNER");
 
   // Staff Login Gate state
   const [staffEmail, setStaffEmail] = useState("");
@@ -488,53 +490,118 @@ export default function StaffScannerPage() {
 
                 <div className="space-y-2.5 pt-2 border-t border-border">
                   <label className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground block">
-                    Tap Winner or Loser &amp; Scan Team QR
+                    {dashboard?.config?.groupTournamentMode
+                      ? "Group Bracket (4 Teams): Tap Rank & Scan Team QR"
+                      : "Tap Winner or Loser & Scan Team QR"}
                   </label>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic(15);
-                        setStandOutcome("WINNER");
-                        setCameraActive(true);
-                      }}
-                      className={`py-3.5 px-3 rounded-xl text-xs font-extrabold flex flex-col items-center justify-center gap-1 border-2 transition ${
-                        standOutcome === "WINNER"
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "bg-background text-foreground border-border"
-                      }`}
-                    >
-                      <CheckCircle2 className="w-5 h-5" />
-                      <span>Winner (+{selectedQuest.basePoints} pts)</span>
-                      <span className="text-[10px] opacity-80">Scan Team QR</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic(15);
-                        setStandOutcome("LOSER");
-                        setCameraActive(true);
-                      }}
-                      className={`py-3.5 px-3 rounded-xl text-xs font-extrabold flex flex-col items-center justify-center gap-1 border-2 transition ${
-                        standOutcome === "LOSER"
-                          ? "bg-card text-foreground border-primary"
-                          : "bg-background text-foreground border-border"
-                      }`}
-                    >
-                      <XCircle className="w-5 h-5" />
-                      <span>Loser (+5 pts)</span>
-                      <span className="text-[10px] opacity-80">Scan Team QR</span>
-                    </button>
-                  </div>
+                  {dashboard?.config?.groupTournamentMode ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          {
+                            id: "FIRST",
+                            label: "1st Place",
+                            pts: selectedQuest.basePoints || 15,
+                            sub: "Winners' Final Win",
+                          },
+                          {
+                            id: "SECOND",
+                            label: "2nd Place",
+                            pts: 10,
+                            sub: "Winners' Final Loss",
+                          },
+                          {
+                            id: "THIRD",
+                            label: "3rd Place",
+                            pts: 5,
+                            sub: "Losers' Match Win",
+                          },
+                          {
+                            id: "FOURTH",
+                            label: "4th Place",
+                            pts: 0,
+                            sub: "Losers' Match Loss",
+                          },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic(15);
+                            setStandOutcome(opt.id);
+                            setCameraActive(true);
+                          }}
+                          className={`py-3 px-2.5 rounded-xl text-xs font-extrabold flex flex-col items-center justify-center gap-0.5 border-2 transition ${
+                            standOutcome === opt.id
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "bg-background text-foreground border-border"
+                          }`}
+                        >
+                          <span>
+                            {opt.label} (+{opt.pts} pts)
+                          </span>
+                          <span className="text-[10px] opacity-80">
+                            {opt.sub}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic(15);
+                          setStandOutcome("WINNER");
+                          setCameraActive(true);
+                        }}
+                        className={`py-3.5 px-3 rounded-xl text-xs font-extrabold flex flex-col items-center justify-center gap-1 border-2 transition ${
+                          standOutcome === "WINNER"
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-background text-foreground border-border"
+                        }`}
+                      >
+                        <CheckCircle2 className="w-5 h-5" />
+                        <span>Winner (+{selectedQuest.basePoints} pts)</span>
+                        <span className="text-[10px] opacity-80">
+                          Scan Team QR
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic(15);
+                          setStandOutcome("LOSER");
+                          setCameraActive(true);
+                        }}
+                        className={`py-3.5 px-3 rounded-xl text-xs font-extrabold flex flex-col items-center justify-center gap-1 border-2 transition ${
+                          standOutcome === "LOSER"
+                            ? "bg-card text-foreground border-primary"
+                            : "bg-background text-foreground border-border"
+                        }`}
+                      >
+                        <XCircle className="w-5 h-5" />
+                        <span>Loser (+5 pts)</span>
+                        <span className="text-[10px] opacity-80">
+                          Scan Team QR
+                        </span>
+                      </button>
+                    </div>
+                  )}
 
                   {cameraActive && (
                     <div className="space-y-2 pt-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-extrabold text-primary">
-                          Scanning for: {standOutcome} (
-                          {standOutcome === "WINNER"
-                            ? `+${selectedQuest.basePoints}`
-                            : "+5"}{" "}
+                          Scanning for: {standOutcome} (+
+                          {standOutcome === "WINNER" || standOutcome === "FIRST"
+                            ? selectedQuest.basePoints || 15
+                            : standOutcome === "SECOND"
+                            ? 10
+                            : standOutcome === "LOSER" || standOutcome === "THIRD"
+                            ? 5
+                            : 0}{" "}
                           pts)
                         </span>
                         <button

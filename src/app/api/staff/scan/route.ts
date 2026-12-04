@@ -296,10 +296,14 @@ export async function POST(req: Request) {
       }
 
       const outcomePts =
-        outcome === "WINNER"
+        outcome === "WINNER" || outcome === "FIRST"
           ? quest.basePoints || 15
-          : outcome === "LOSER"
+          : outcome === "SECOND"
+          ? 10
+          : outcome === "LOSER" || outcome === "THIRD"
           ? 5
+          : outcome === "FOURTH"
+          ? 0
           : null;
 
       const parsedPoints =
@@ -317,6 +321,14 @@ export async function POST(req: Request) {
           ? " (WINNER)"
           : outcome === "LOSER"
           ? " (LOSER)"
+          : outcome === "FIRST"
+          ? " (1st Place)"
+          : outcome === "SECOND"
+          ? " (2nd Place)"
+          : outcome === "THIRD"
+          ? " (3rd Place)"
+          : outcome === "FOURTH"
+          ? " (4th Place)"
           : "";
 
       await prisma.$transaction([

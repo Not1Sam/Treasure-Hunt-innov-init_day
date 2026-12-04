@@ -406,7 +406,25 @@ export default function GameMasterPCDashboard() {
           </form>
 
           <div className="text-center pt-2 border-t border-border">
-            <Link
+            <button
+            onClick={() =>
+              adminAction(
+                { action: "TOGGLE_GROUP_TOURNAMENT_MODE" },
+                data?.config?.groupTournamentMode
+                  ? "Switched to Standard 1v1 Mode (Winner +15 / Loser +5)."
+                  : "Switched to 4-Team Group Bracket Mode (1st +15 / 2nd +10 / 3rd +5 / 4th +0)!"
+              )
+            }
+            className={`px-4 py-2 rounded-xl text-xs font-extrabold border ${
+              data?.config?.groupTournamentMode
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-background text-foreground border-border"
+            }`}
+          >
+            Group Bracket (4/grp):{" "}
+            {data?.config?.groupTournamentMode ? "ON (15/10/5/0)" : "OFF (15/5)"}
+          </button>
+          <Link
               href="/"
               className="text-xs text-muted-foreground hover:text-foreground font-semibold"
             >
@@ -444,6 +462,24 @@ export default function GameMasterPCDashboard() {
             className="px-3 py-2 rounded-xl border border-border text-xs font-bold flex items-center gap-1.5"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
+          </button>
+          <button
+            onClick={() =>
+              adminAction(
+                { action: "TOGGLE_GROUP_TOURNAMENT_MODE" },
+                data?.config?.groupTournamentMode
+                  ? "Switched to Standard 1v1 Mode (Winner +15 / Loser +5)."
+                  : "Switched to 4-Team Group Bracket Mode (1st +15 / 2nd +10 / 3rd +5 / 4th +0)!"
+              )
+            }
+            className={`px-4 py-2 rounded-xl text-xs font-extrabold border ${
+              data?.config?.groupTournamentMode
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-background text-foreground border-border"
+            }`}
+          >
+            Group Bracket (4/grp):{" "}
+            {data?.config?.groupTournamentMode ? "ON (15/10/5/0)" : "OFF (15/5)"}
           </button>
           <Link
             href="/staff"
@@ -525,6 +561,24 @@ export default function GameMasterPCDashboard() {
           >
             Final Treasure Clue:{" "}
             {data?.config?.finalTreasureReleased ? "RELEASED" : "LOCKED"}
+          </button>
+          <button
+            onClick={() =>
+              adminAction(
+                { action: "TOGGLE_GROUP_TOURNAMENT_MODE" },
+                data?.config?.groupTournamentMode
+                  ? "Switched to Standard 1v1 Mode (Winner +15 / Loser +5)."
+                  : "Switched to 4-Team Group Bracket Mode (1st +15 / 2nd +10 / 3rd +5 / 4th +0)!"
+              )
+            }
+            className={`px-4 py-2 rounded-xl text-xs font-extrabold border ${
+              data?.config?.groupTournamentMode
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-background text-foreground border-border"
+            }`}
+          >
+            Group Bracket (4/grp):{" "}
+            {data?.config?.groupTournamentMode ? "ON (15/10/5/0)" : "OFF (15/5)"}
           </button>
           <Link
             href="/leaderboard"
@@ -640,6 +694,18 @@ export default function GameMasterPCDashboard() {
             >
               <Plus className="w-4 h-4" /> Create Team
             </button>
+            <button
+              type="button"
+              onClick={() =>
+                adminAction(
+                  { action: "AUTO_ASSIGN_GROUPS", groupSize: 4 },
+                  "Assigned teams into groups of 4!"
+                )
+              }
+              className="px-4 py-2.5 rounded-xl border border-primary text-xs font-extrabold hover:bg-primary hover:text-primary-foreground transition"
+            >
+              Auto-Group (4 per group)
+            </button>
           </form>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -689,6 +755,10 @@ export default function GameMasterPCDashboard() {
                           <option value="">No Group</option>
                           <option value="GROUP_A">Group A</option>
                           <option value="GROUP_B">Group B</option>
+                          <option value="GROUP_C">Group C</option>
+                          <option value="GROUP_D">Group D</option>
+                          <option value="GROUP_E">Group E</option>
+                          <option value="GROUP_F">Group F</option>
                         </select>
                       </div>
                       <h3 className="text-lg font-black mt-1.5">{t.name}</h3>
