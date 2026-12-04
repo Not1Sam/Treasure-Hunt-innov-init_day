@@ -467,7 +467,7 @@ export default function GameMasterPCDashboard() {
       )}
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
         <div className="p-3.5 sm:p-5 rounded-2xl bg-card border border-border">
           <span className="text-[10px] sm:text-xs text-muted-foreground font-bold uppercase">
             Total Users
@@ -487,12 +487,6 @@ export default function GameMasterPCDashboard() {
           <div className="text-2xl sm:text-3xl font-black mt-1">{quests.length}</div>
         </div>
         <div className="p-3.5 sm:p-5 rounded-2xl bg-card border border-border">
-          <span className="text-[10px] sm:text-xs text-muted-foreground font-bold uppercase">
-            PvP Duels
-          </span>
-          <div className="text-2xl sm:text-3xl font-black mt-1">{duels.length}</div>
-        </div>
-        <div className="col-span-2 sm:col-span-1 p-3.5 sm:p-5 rounded-2xl bg-card border border-border">
           <span className="text-[10px] sm:text-xs text-muted-foreground font-bold uppercase">
             Treasure Winners
           </span>
@@ -818,7 +812,7 @@ export default function GameMasterPCDashboard() {
             className="p-6 rounded-2xl bg-card border border-border space-y-4 h-fit"
           >
             <h3 className="text-lg font-extrabold flex items-center gap-2">
-              <Plus className="w-5 h-5" /> Add Main Task or Side Quest
+              <Plus className="w-5 h-5" /> Add Activity / Stand
             </h3>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -831,7 +825,6 @@ export default function GameMasterPCDashboard() {
                   className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
                 >
                   <option value="MAIN_TASK">Main Task Stand</option>
-                  <option value="SIDE_QUEST">Side Quest (1-2 Members)</option>
                 </select>
               </div>
               <div>
@@ -965,13 +958,6 @@ export default function GameMasterPCDashboard() {
                     className="px-3 py-1.5 rounded-lg text-xs font-bold border border-border bg-background hover:bg-muted"
                   >
                     Edit
-                  </button>
-                  <button
-                    onClick={() => setSelectedCypherQuest(q)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold border border-border bg-background hover:bg-muted flex items-center gap-1"
-                  >
-                    <QrCode className="w-3.5 h-3.5" />
-                    Paper QR
                   </button>
                   <button
                     onClick={() =>
@@ -1531,8 +1517,7 @@ export default function GameMasterPCDashboard() {
             className="p-6 rounded-2xl bg-card border border-border space-y-4"
           >
             <h3 className="text-lg font-extrabold flex items-center gap-2">
-              <Settings className="w-5 h-5" /> Dynamic Event & PvP Challenge
-              Configuration
+              <Settings className="w-5 h-5" /> Event &amp; Cypher Configuration
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1572,57 +1557,16 @@ export default function GameMasterPCDashboard() {
               />
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <div>
-                <label className="text-xs font-bold text-muted-foreground">
-                  Target Treasure PTS
-                </label>
-                <input
-                  type="number"
-                  value={targetPoints}
-                  onChange={(e) => setTargetPoints(Number(e.target.value))}
-                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-muted-foreground">
-                  Default Wager PTS
-                </label>
-                <input
-                  type="number"
-                  value={defaultWager}
-                  onChange={(e) => setDefaultWager(Number(e.target.value))}
-                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-muted-foreground">
-                  Challenger Loss Mult
-                </label>
-                <input
-                  type="number"
-                  step="0.5"
-                  value={challengerLossMult}
-                  onChange={(e) =>
-                    setChallengerLossMult(Number(e.target.value))
-                  }
-                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-muted-foreground">
-                  Defender Win Mult
-                </label>
-                <input
-                  type="number"
-                  step="0.5"
-                  value={defenderMultiplier}
-                  onChange={(e) =>
-                    setDefenderMultiplier(Number(e.target.value))
-                  }
-                  className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
-                />
-              </div>
+            <div>
+              <label className="text-xs font-bold text-muted-foreground">
+                Target Treasure PTS
+              </label>
+              <input
+                type="number"
+                value={targetPoints}
+                onChange={(e) => setTargetPoints(Number(e.target.value))}
+                className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
+              />
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-1 border-t border-border">
@@ -1676,18 +1620,6 @@ export default function GameMasterPCDashboard() {
                   className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs font-bold"
                 />
               </div>
-            </div>
-
-            <div>
-              <label className="text-xs font-bold text-muted-foreground">
-                Team-vs-Team Challenge Rules Text (Shown on Participant Phones)
-              </label>
-              <textarea
-                rows={2}
-                value={duelRulesDescription}
-                onChange={(e) => setDuelRulesDescription(e.target.value)}
-                className="w-full mt-1 px-3 py-2 rounded-xl bg-background border border-border text-xs"
-              />
             </div>
 
             <div>
@@ -1853,91 +1785,6 @@ export default function GameMasterPCDashboard() {
                   )
                 )}
               </div>
-            </div>
-
-            <div className="space-y-3">
-              <h3 className="text-lg font-extrabold">
-                Live Team-vs-Team Challenges ({duels.length})
-              </h3>
-            {duels.length === 0 ? (
-              <div className="p-6 rounded-2xl bg-card border border-border text-xs text-muted-foreground text-center">
-                No team challenges recorded yet.
-              </div>
-            ) : (
-              duels.map((d: any) => (
-                <div
-                  key={d.id}
-                  className="p-4 rounded-2xl bg-card border border-border space-y-2 text-xs"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-extrabold">
-                      {d.challengeTitle} • {d.challenger?.name} vs{" "}
-                      {d.defender?.name}
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-muted font-bold">
-                      {d.status}
-                    </span>
-                  </div>
-                  <div className="text-muted-foreground">
-                    Wager: {d.wagerPoints} PTS | Win: +{d.challengerWinReward} |
-                    Loss: -{d.challengerLossPenalty} | Defender Bonus: +
-                    {d.defenderWinReward}
-                  </div>
-                  {d.status === "PENDING" && (
-                    <div className="flex gap-2 pt-1">
-                      <button
-                        onClick={async () => {
-                          await fetch("/api/staff/scan", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                              action: "RESOLVE_TEAM_DUEL",
-                              duelId: d.id,
-                              challengerTeamId: d.challengerTeamId,
-                              defenderTeamId: d.defenderTeamId,
-                              wagerPoints: d.wagerPoints,
-                              winner: "CHALLENGER",
-                            }),
-                          });
-                          await fetchAll();
-                        }}
-                        className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-bold"
-                      >
-                        Challenger Won
-                      </button>
-                      <button
-                        onClick={async () => {
-                          await fetch("/api/staff/scan", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                              action: "RESOLVE_TEAM_DUEL",
-                              duelId: d.id,
-                              challengerTeamId: d.challengerTeamId,
-                              defenderTeamId: d.defenderTeamId,
-                              wagerPoints: d.wagerPoints,
-                              winner: "DEFENDER",
-                            }),
-                          });
-                          await fetchAll();
-                        }}
-                        className="px-3 py-1.5 rounded-lg border border-primary font-bold"
-                      >
-                        Defender Won (2x)
-                      </button>
-                      <button
-                        onClick={() =>
-                          adminAction({ action: "CANCEL_DUEL", duelId: d.id })
-                        }
-                        className="px-3 py-1.5 rounded-lg border border-border text-muted-foreground"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
             </div>
           </div>
         </div>

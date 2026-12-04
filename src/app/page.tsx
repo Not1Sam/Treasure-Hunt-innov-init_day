@@ -1295,15 +1295,6 @@ export default function ParticipantPWA() {
                           level="M"
                         />
                       </div>
-
-                      <div className="text-xs font-semibold">
-                        Currently Assigned:{" "}
-                        <span className="font-extrabold underline">
-                          {quests.find(
-                            (q: any) => q.id === user.assignedQuestId
-                          )?.title || "Tap 'Missions' below to pick a task"}
-                        </span>
-                      </div>
                     </div>
                   </div>
                 )}
