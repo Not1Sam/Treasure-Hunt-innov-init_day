@@ -131,28 +131,80 @@ export async function POST(req: Request) {
     }
 
     if (decoded.payload.t === "TREASURE_STEP") {
+      const steps = await prisma.treasureStep.findMany({
+        where: { isActive: true },
+        orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
+      });
+      if (steps.length === 0) {
+        return NextResponse.json(
+          { error: "No Golden Ticket steps configured yet." },
+          { status: 400 }
+        );
+      }
+
+      const finalStep = steps[steps.length - 1];
+      const isFinalGoldenTicket = decoded.payload.id === finalStep.id;
+
+      // If they stumbled upon the final Golden Ticket QR directly (or followed all clues), they can claim it if ACTIVE or READY_FINAL!
+      if (isFinalGoldenTicket) {
+        if (
+          user.team.status !== "ACTIVE" &&
+          user.team.status !== "READY_FINAL" &&
+          user.team.status !== "COMPLETED"
+        ) {
+          return NextResponse.json(
+            { error: "Join/activate your team first to claim the Golden Ticket!" },
+            { status: 403 }
+          );
+        }
+        const valid = verifyQRTokenSignature(
+          decoded.payloadB64,
+          decoded.signature,
+          finalStep.qrSecret,
+          decoded.payload.ts,
+          CAMPUS_QR_MAX_AGE_SECONDS
+        );
+        if (!valid) {
+          return NextResponse.json(
+            { error: "Golden Ticket QR signature verification failed." },
+            { status: 400 }
+          );
+        }
+
+        await prisma.team.update({
+          where: { id: user.team.id },
+          data: {
+            treasureStepIndex: steps.length,
+            status: "COMPLETED",
+          },
+        });
+
+        return NextResponse.json({
+          ok: true,
+          kind: "GOLDEN_TICKET",
+          completedAllSteps: true,
+          message: "GOLDEN TICKET FOUND! You won the Final Treasure Hunt!",
+        });
+      }
+
+      // Intermediate clues (#1, #2) require READY_FINAL (40+ pts) and strict order
       if (user.team.status !== "READY_FINAL") {
         return NextResponse.json(
           {
             error:
-              "You found a Secret Treasure QR! Reach 40 points first to unlock the Secret Treasure Menu.",
+              "You found a Secret Clue QR! Reach 40 points first to unlock the Secret Treasure Menu.",
           },
           { status: 403 }
         );
       }
 
-      const steps = await prisma.treasureStep.findMany({
-        where: { isActive: true },
-        orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
-      });
       const currentIndex = user.team.treasureStepIndex;
       if (currentIndex >= steps.length) {
         return NextResponse.json({
           ok: true,
           kind: "GOLDEN_TICKET",
           completedAllSteps: true,
-          message:
-            "GOLDEN TICKET ALREADY CLAIMED! Present your Team Leader Master QR to the Game Master!",
+          message: "GOLDEN TICKET ALREADY CLAIMED!",
         });
       }
 
@@ -161,7 +213,7 @@ export async function POST(req: Request) {
         return NextResponse.json(
           {
             error:
-              "Wrong Golden Ticket / Clue QR! Follow your current clue in order.",
+              "Wrong Secret Clue QR! Follow your current clue in order (1 -> 2 -> 3).",
           },
           { status: 400 }
         );
@@ -176,7 +228,7 @@ export async function POST(req: Request) {
       );
       if (!valid) {
         return NextResponse.json(
-          { error: "Golden Ticket QR signature verification failed." },
+          { error: "Secret Clue QR signature verification failed." },
           { status: 400 }
         );
       }
@@ -196,7 +248,7 @@ export async function POST(req: Request) {
         kind: "GOLDEN_TICKET",
         completedAllSteps,
         message: completedAllSteps
-          ? "GOLDEN TICKET FOUND! You completed the Final Treasure Hunt!"
+          ? "GOLDEN TICKET FOUND! You won the Final Treasure Hunt!"
           : `Clue #${currentIndex + 1} unlocked! Check Clue #${nextIndex + 1} now!`,
       });
     }

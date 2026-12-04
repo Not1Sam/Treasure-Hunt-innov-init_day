@@ -282,7 +282,9 @@ export default function LiveProjectorLeaderboard() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -12 }}
                     className={`grid grid-cols-12 items-center px-4 py-4 rounded-2xl border transition-colors ${
-                      underAttack
+                      t.status === "COMPLETED"
+                        ? "bg-gradient-to-r from-yellow-400 via-amber-300 to-yellow-500 text-amber-950 border-yellow-200 shadow-xl shadow-yellow-500/30"
+                        : underAttack
                         ? "bg-red-600/90 text-white border-red-400 shadow-lg shadow-red-950/40"
                         : isFirst
                         ? "bg-primary text-primary-foreground border-primary"
@@ -298,6 +300,11 @@ export default function LiveProjectorLeaderboard() {
                       <span className="text-lg md:text-xl font-extrabold truncate">
                         {t.name}
                       </span>
+                      {t.status === "COMPLETED" && (
+                        <span className="px-2.5 py-1 rounded-full bg-amber-950 text-yellow-300 text-[10px] font-black uppercase tracking-widest shrink-0">
+                          Golden Ticket
+                        </span>
+                      )}
                       {underAttack && (
                         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-950/80 border border-red-300/60 shrink-0">
                           <motion.span

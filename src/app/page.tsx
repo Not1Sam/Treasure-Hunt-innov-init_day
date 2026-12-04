@@ -1121,7 +1121,7 @@ export default function ParticipantPWA() {
             )}
 
           {/* ===============================================================
-              SCREEN 5: FINAL TREASURE UNLOCKED (COMPLETED)
+              SCREEN 5: GOLDEN TICKET WINNER PAGE (COMPLETED)
              =============================================================== */}
           {state?.authenticated &&
             user.isVerified &&
@@ -1131,35 +1131,34 @@ export default function ParticipantPWA() {
                 key="completed-screen"
                 initial={{ opacity: 0, scale: 0.92 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="space-y-6 text-center py-6"
+                className="space-y-5 text-center py-4"
               >
-                <div className="w-20 h-20 rounded-3xl bg-primary text-primary-foreground mx-auto flex items-center justify-center shadow-lg">
-                  <Trophy className="w-10 h-10" />
-                </div>
-                <div className="space-y-2">
-                  <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                    Game Master Validated
-                  </span>
-                  <h2 className="text-3xl font-extrabold">
-                    Treasure Unlocked!
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    Team <strong className="text-foreground">{team.name}</strong>{" "}
-                    finished with{" "}
-                    <strong className="text-foreground">
-                      {team.points} Points
-                    </strong>
-                    !
-                  </p>
-                </div>
-
-                <div className="p-6 rounded-3xl bg-card border-2 border-primary text-left space-y-2">
-                  <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4" /> Final Treasure Clue & Access
+                <div className="p-6 rounded-3xl bg-gradient-to-br from-yellow-300 via-amber-400 to-yellow-500 text-amber-950 border-2 border-yellow-100 shadow-2xl shadow-yellow-500/40 space-y-4">
+                  <div className="w-20 h-20 rounded-3xl bg-amber-950 text-yellow-300 mx-auto flex items-center justify-center shadow-lg">
+                    <Crown className="w-10 h-10" />
                   </div>
-                  <p className="text-base font-bold leading-relaxed">
-                    {config?.finalTreasureClue}
-                  </p>
+                  <div className="space-y-1">
+                    <span className="inline-block px-3 py-1 rounded-full bg-amber-950 text-yellow-300 text-[10px] font-black uppercase tracking-widest">
+                      Golden Ticket Winner
+                    </span>
+                    <h2 className="text-3xl font-black tracking-tight pt-1">
+                      GOLDEN TICKET!
+                    </h2>
+                    <p className="text-sm font-bold text-amber-950/90">
+                      Team <strong>{team.name}</strong> unlocked the Final Treasure with{" "}
+                      <strong>{team.points} Points</strong>!
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-amber-950/15 border border-amber-950/25 text-left space-y-1.5">
+                    <div className="text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" /> Winner Pass
+                    </div>
+                    <p className="text-sm font-extrabold leading-relaxed">
+                      {config?.finalTreasureClue ||
+                        "Congratulations! Show this Golden Ticket screen to the Game Master to claim your prize!"}
+                    </p>
+                  </div>
                 </div>
               </motion.div>
             )}
@@ -1667,7 +1666,9 @@ export default function ParticipantPWA() {
                               );
                             }}
                             className={`flex items-center justify-between px-4 py-3.5 rounded-2xl border transition-colors ${
-                              isMine
+                              t.status === "COMPLETED"
+                                ? "bg-gradient-to-r from-yellow-400 via-amber-300 to-yellow-500 text-amber-950 border-yellow-200 font-black shadow-lg shadow-yellow-500/25"
+                                : isMine
                                 ? "bg-primary text-primary-foreground border-primary font-extrabold"
                                 : isSelected
                                 ? "bg-red-600 text-white border-red-400 font-extrabold shadow-lg shadow-red-950/40 cursor-pointer"
@@ -1682,6 +1683,11 @@ export default function ParticipantPWA() {
                                 {t.name}
                                 {isMine ? " (You)" : ""}
                               </span>
+                              {t.status === "COMPLETED" && (
+                                <span className="px-2 py-0.5 rounded-full bg-amber-950 text-yellow-300 text-[9px] font-black uppercase tracking-wider shrink-0">
+                                  Golden Ticket
+                                </span>
+                              )}
                             </div>
                             <span className="text-sm font-black shrink-0">
                               {t.points} pts
