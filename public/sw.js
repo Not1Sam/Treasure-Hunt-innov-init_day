@@ -1,4 +1,4 @@
-const CACHE_NAME = "emsi-treasure-hunt-v1";
+const CACHE_NAME = "emsi-treasure-hunt-v2";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

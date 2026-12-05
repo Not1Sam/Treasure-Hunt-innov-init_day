@@ -770,8 +770,6 @@ export default function ParticipantPWA() {
                   <input
                     ref={emailInputRef}
                     type="text"
-                    inputMode="email"
-                    autoComplete="email"
                     required
                     defaultValue=""
                     placeholder="you@gmail.com"
