@@ -22,6 +22,8 @@ import {
   Camera,
   Lock,
   Skull,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import Link from "next/link";
 import { triggerHaptic, useScreenWakeLock } from "@/lib/native-pwa";
@@ -36,6 +38,7 @@ export default function ParticipantPWA() {
   const [name, setName] = useState("");
   const emailInputRef = useRef<HTMLInputElement | null>(null);
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [verifyCode, setVerifyCode] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [infoMsg, setInfoMsg] = useState("");
@@ -699,17 +702,17 @@ export default function ParticipantPWA() {
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -14 }}
-              className="space-y-6"
+              className="space-y-4 pb-[45vh]"
             >
-              <div className="space-y-1.5">
-                <h2 className="text-2xl font-extrabold tracking-tight">
+              <div className="space-y-1">
+                <h2 className="text-xl font-extrabold tracking-tight">
                   {authMode === "register"
                     ? "Create Your Account"
                     : "Welcome Back"}
                 </h2>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {config.eventSubtitle ||
-                    "Sign in with your school email to join the hunt."}
+                    "Sign in with your email to join the hunt."}
                 </p>
               </div>
 
@@ -746,7 +749,7 @@ export default function ParticipantPWA() {
                 </button>
               </div>
 
-              <form onSubmit={handleAuthSubmit} className="space-y-4">
+              <form onSubmit={handleAuthSubmit} className="space-y-3.5">
                 {authMode === "register" && (
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -758,7 +761,11 @@ export default function ParticipantPWA() {
                       placeholder="Your Full Name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="w-full px-4 py-3.5 rounded-xl bg-card border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                      onFocus={(e) => {
+                        const el = e.currentTarget;
+                        setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center" }), 180);
+                      }}
+                      className="w-full px-4 py-3 rounded-xl bg-card border border-border text-foreground text-base focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                   </div>
                 )}
@@ -773,7 +780,11 @@ export default function ParticipantPWA() {
                     required
                     defaultValue=""
                     placeholder="you@gmail.com"
-                    className="w-full px-4 py-3.5 rounded-xl bg-card border border-border text-foreground text-base focus:outline-none focus:ring-2 focus:ring-primary"
+                    onFocus={(e) => {
+                      const el = e.currentTarget;
+                      setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center" }), 180);
+                    }}
+                    className="w-full px-4 py-3 rounded-xl bg-card border border-border text-foreground text-base focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                   {authMode === "register" && (
                     <p className="text-[11px] text-muted-foreground leading-snug">
@@ -787,15 +798,36 @@ export default function ParticipantPWA() {
                   <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Password
                   </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full px-4 py-3.5 rounded-xl bg-card border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={6}
+                      placeholder="••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      onFocus={(e) => {
+                        const el = e.currentTarget;
+                        setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center" }), 180);
+                      }}
+                      className="w-full px-4 py-3 pr-12 rounded-xl bg-card border border-border text-foreground text-base focus:outline-none focus:ring-2 focus:ring-primary"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic(10);
+                        setShowPassword((v) => !v);
+                      }}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-2 rounded-lg text-muted-foreground hover:text-foreground"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 {errorMsg && (
