@@ -128,6 +128,13 @@ export default function ParticipantPWA() {
     setInfoMsg("");
     setSubmitting(true);
 
+    const rawEmail = (emailInputRef.current?.value || "").trim().toLowerCase();
+    if (!rawEmail || !rawEmail.includes("@")) {
+      setErrorMsg("Please enter a valid email address.");
+      setSubmitting(false);
+      return;
+    }
+
     try {
       const endpoint =
         authMode === "register" ? "/api/auth/register" : "/api/auth/login";
@@ -136,7 +143,7 @@ export default function ParticipantPWA() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name.trim(),
-          email: (emailInputRef.current?.value || "").trim().toLowerCase(),
+          email: rawEmail,
           password,
         }),
       });
@@ -762,7 +769,7 @@ export default function ParticipantPWA() {
                   </label>
                   <input
                     ref={emailInputRef}
-                    type="email"
+                    type="text"
                     inputMode="email"
                     autoComplete="email"
                     required
