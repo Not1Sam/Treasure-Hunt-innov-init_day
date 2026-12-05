@@ -34,7 +34,7 @@ export default function ParticipantPWA() {
   // Auth form state
   const [authMode, setAuthMode] = useState<"login" | "register">("register");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
   const [password, setPassword] = useState("");
   const [verifyCode, setVerifyCode] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -136,7 +136,7 @@ export default function ParticipantPWA() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name.trim(),
-          email: email.trim().toLowerCase(),
+          email: (emailInputRef.current?.value || "").trim().toLowerCase(),
           password,
         }),
       });
@@ -761,15 +761,14 @@ export default function ParticipantPWA() {
                     Email Address
                   </label>
                   <input
+                    ref={emailInputRef}
                     type="email"
+                    inputMode="email"
+                    autoComplete="email"
                     required
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
+                    defaultValue=""
                     placeholder="you@gmail.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-4 py-3.5 rounded-xl bg-card border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="w-full px-4 py-3.5 rounded-xl bg-card border border-border text-foreground text-base focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                   {authMode === "register" && (
                     <p className="text-[11px] text-muted-foreground leading-snug">
