@@ -1126,34 +1126,34 @@ export default function ParticipantPWA() {
             team.status === "COMPLETED" && (
               <motion.div
                 key="completed-screen"
-                initial={{ opacity: 0, scale: 0.92 }}
+                initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="space-y-5 text-center py-4"
+                className="fixed inset-0 z-50 min-h-[100dvh] w-screen bg-gradient-to-br from-yellow-300 via-amber-400 to-yellow-500 text-amber-950 flex flex-col items-center justify-center p-6 text-center overflow-y-auto"
               >
-                <div className="p-6 rounded-3xl bg-gradient-to-br from-yellow-300 via-amber-400 to-yellow-500 text-amber-950 border-2 border-yellow-100 shadow-2xl shadow-yellow-500/40 space-y-4">
-                  <div className="w-20 h-20 rounded-3xl bg-amber-950 text-yellow-300 mx-auto flex items-center justify-center shadow-lg">
-                    <Crown className="w-10 h-10" />
+                <div className="w-full max-w-sm space-y-6">
+                  <div className="w-24 h-24 rounded-3xl bg-amber-950 text-yellow-300 mx-auto flex items-center justify-center shadow-2xl">
+                    <Crown className="w-12 h-12" />
                   </div>
-                  <div className="space-y-1">
-                    <span className="inline-block px-3 py-1 rounded-full bg-amber-950 text-yellow-300 text-[10px] font-black uppercase tracking-widest">
+                  <div className="space-y-2">
+                    <span className="inline-block px-3.5 py-1 rounded-full bg-amber-950 text-yellow-300 text-[11px] font-black uppercase tracking-widest">
                       Golden Ticket Winner
                     </span>
-                    <h2 className="text-3xl font-black tracking-tight pt-1">
+                    <h2 className="text-4xl font-black tracking-tight pt-1">
                       GOLDEN TICKET!
                     </h2>
-                    <p className="text-sm font-bold text-amber-950/90">
+                    <p className="text-base font-bold text-amber-950/90">
                       Team <strong>{team.name}</strong> unlocked the Final Treasure with{" "}
                       <strong>{team.points} Points</strong>!
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-2xl bg-amber-950/15 border border-amber-950/25 text-left space-y-1.5">
-                    <div className="text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5" /> Winner Pass
+                  <div className="p-5 rounded-2xl bg-amber-950/15 border border-amber-950/25 text-left space-y-2">
+                    <div className="text-[11px] font-black uppercase tracking-widest flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4" /> Winner Pass
                     </div>
-                    <p className="text-sm font-extrabold leading-relaxed">
+                    <p className="text-base font-extrabold leading-relaxed">
                       {config?.finalTreasureClue ||
-                        "Congratulations! Show this Golden Ticket screen to the Game Master to claim your prize!"}
+                        "Congratulations! You found the Golden Ticket!"}
                     </p>
                   </div>
                 </div>

@@ -107,6 +107,7 @@ export default function GameMasterPCDashboard() {
   const [ransomFailPenalty, setRansomFailPenalty] = useState(8);
 
   const [statusMsg, setStatusMsg] = useState("");
+  const [acknowledgedWinnerIds, setAcknowledgedWinnerIds] = useState<string[]>([]);
 
   const fetchAll = useCallback(async () => {
     try {
@@ -164,6 +165,16 @@ export default function GameMasterPCDashboard() {
   }, []);
 
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem("ri_admin_ack_winners");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setAcknowledgedWinnerIds(parsed);
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
     fetchAll();
   }, [fetchAll]);
 
@@ -172,6 +183,32 @@ export default function GameMasterPCDashboard() {
     const timer = setInterval(fetchAll, 5000);
     return () => clearInterval(timer);
   }, [fetchAll, me?.user?.role]);
+
+  const unackWinners = (data?.teams || []).filter(
+    (t: any) =>
+      t.status === "COMPLETED" && !acknowledgedWinnerIds.includes(t.id)
+  );
+
+  useEffect(() => {
+    if (unackWinners.length === 0) return;
+    const pulse = () => {
+      try {
+        if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+          navigator.vibrate([300, 150, 300, 150, 500]);
+        }
+      } catch {}
+    };
+    pulse();
+    const id = setInterval(pulse, 2000);
+    return () => {
+      clearInterval(id);
+      try {
+        if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+          navigator.vibrate(0);
+        }
+      } catch {}
+    };
+  }, [unackWinners.length]);
 
   async function handleAdminLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -485,8 +522,50 @@ export default function GameMasterPCDashboard() {
   const quests = data?.quests || [];
   const duels = data?.duels || [];
 
+  function acknowledgeWinner(teamId: string) {
+    setAcknowledgedWinnerIds((prev) => {
+      const next = prev.includes(teamId) ? prev : [...prev, teamId];
+      try {
+        localStorage.setItem("ri_admin_ack_winners", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    try {
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate(0);
+      }
+    } catch {}
+  }
+
   return (
     <div className="min-h-screen bg-background text-foreground p-3 sm:p-6 md:p-10 space-y-5 sm:space-y-8 max-w-7xl mx-auto overflow-x-hidden">
+      {unackWinners.length > 0 && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md p-6 rounded-3xl bg-gradient-to-br from-yellow-300 via-amber-400 to-yellow-500 text-amber-950 border-2 border-yellow-100 shadow-2xl space-y-5 text-center animate-in fade-in zoom-in-95">
+            <div className="w-16 h-16 rounded-2xl bg-amber-950 text-yellow-300 mx-auto flex items-center justify-center shadow-lg">
+              <Trophy className="w-9 h-9" />
+            </div>
+            <div className="space-y-1">
+              <span className="inline-block px-3 py-1 rounded-full bg-amber-950 text-yellow-300 text-[10px] font-black uppercase tracking-widest">
+                Golden Ticket Claimed!
+              </span>
+              <h2 className="text-2xl font-black tracking-tight pt-1">
+                Team {unackWinners[0].name} Won!
+              </h2>
+              <p className="text-sm font-bold text-amber-950/90">
+                Finished with <strong>{unackWinners[0].points} PTS</strong>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => acknowledgeWinner(unackWinners[0].id)}
+              className="w-full py-3.5 rounded-2xl bg-amber-950 text-yellow-300 text-sm font-black uppercase tracking-wider shadow-lg active:scale-95 transition"
+            >
+              Acknowledge
+            </button>
+          </div>
+        </div>
+      )}
       {/* Top Responsive Header */}
       <header className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 pb-4 sm:pb-6 border-b border-border">
         <div className="min-w-0">
