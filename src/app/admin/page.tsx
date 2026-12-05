@@ -19,6 +19,7 @@ import {
   Pencil,
   Dices,
   ExternalLink,
+  Download,
 } from "lucide-react";
 
 type AdminTab = "TEAMS" | "QUESTS" | "TREASURE" | "DUELS_CONFIG" | "USERS";
@@ -535,6 +536,43 @@ export default function GameMasterPCDashboard() {
         navigator.vibrate(0);
       }
     } catch {}
+  }
+
+  function downloadQrAsPng(containerId: string, rawName: string) {
+    const svg = document.querySelector(`#${containerId} svg`);
+    if (!svg) return;
+    const serializer = new XMLSerializer();
+    const svgStr = serializer.serializeToString(svg);
+    const svgBlob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new Image();
+    img.onload = () => {
+      const size = 1024;
+      const pad = 64;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, pad, pad, size - pad * 2, size - pad * 2);
+        const pngUrl = canvas.toDataURL("image/png");
+        const a = document.createElement("a");
+        const safe = rawName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "");
+        a.href = pngUrl;
+        a.download = `${safe || "qr-code"}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setStatusMsg(`Downloaded ${a.download}`);
+      }
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
   }
 
   return (
@@ -1435,7 +1473,7 @@ export default function GameMasterPCDashboard() {
                   </button>
                 </div>
 
-                <div className="bg-white p-5 rounded-xl flex items-center justify-center border border-border">
+                <div id="cypher-qr-box" className="bg-white p-5 rounded-xl flex items-center justify-center border border-border">
                   <QRCodeSVG
                     value={selectedCypherQuest.cypherQrToken || ""}
                     size={220}
@@ -1452,10 +1490,22 @@ export default function GameMasterPCDashboard() {
                   </code>
                 </div>
 
-                <div className="flex gap-2 pt-1">
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadQrAsPng(
+                        "cypher-qr-box",
+                        `cypher-${selectedCypherQuest.title}`
+                      )
+                    }
+                    className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Download PNG
+                  </button>
                   <button
                     onClick={() => window.print()}
-                    className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
+                    className="flex-1 py-2.5 rounded-xl border border-border bg-background text-xs font-bold"
                   >
                     Print QR
                   </button>
@@ -1752,7 +1802,7 @@ export default function GameMasterPCDashboard() {
                   </button>
                 </div>
 
-                <div className="bg-white p-5 rounded-xl flex items-center justify-center border border-border">
+                <div id="treasure-qr-box" className="bg-white p-5 rounded-xl flex items-center justify-center border border-border">
                   <QRCodeSVG
                     value={selectedTreasureStep.treasureQrToken || ""}
                     size={220}
@@ -1768,10 +1818,22 @@ export default function GameMasterPCDashboard() {
                   {selectedTreasureStep.treasureQrToken}
                 </code>
 
-                <div className="flex gap-2 pt-1">
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadQrAsPng(
+                        "treasure-qr-box",
+                        `treasure-step-${selectedTreasureStep.stepOrder}-${selectedTreasureStep.title}`
+                      )
+                    }
+                    className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Download PNG
+                  </button>
                   <button
                     onClick={() => window.print()}
-                    className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
+                    className="flex-1 py-2.5 rounded-xl border border-border bg-background text-xs font-bold"
                   >
                     Print QR
                   </button>
@@ -2071,7 +2133,7 @@ export default function GameMasterPCDashboard() {
                   </button>
                 </div>
 
-                <div className="bg-white p-5 rounded-xl flex items-center justify-center border border-border">
+                <div id="egg-qr-box" className="bg-white p-5 rounded-xl flex items-center justify-center border border-border">
                   <QRCodeSVG
                     value={selectedEgg.eggQrToken || ""}
                     size={220}
@@ -2087,10 +2149,19 @@ export default function GameMasterPCDashboard() {
                   {selectedEgg.eggQrToken}
                 </code>
 
-                <div className="flex gap-2 pt-1">
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadQrAsPng("egg-qr-box", `campus-qr-${selectedEgg.title}`)
+                    }
+                    className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Download PNG
+                  </button>
                   <button
                     onClick={() => window.print()}
-                    className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
+                    className="flex-1 py-2.5 rounded-xl border border-border bg-background text-xs font-bold"
                   >
                     Print QR
                   </button>
